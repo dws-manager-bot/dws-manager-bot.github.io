@@ -4,8 +4,8 @@ import roster from './fixtures/roster.csv?raw'
 // roster.csv, so these tests hold the port to that site's results.
 import expected from './fixtures/expected-layouts.json'
 import {
-  FRANKENSTEIN, RALLY_SURE, RALLY_TILES, ROTATIONS, S6_ALTAR, SHELTER, TILE, V1_S6, VERSIONS, applySwaps, compareClaims,
-  fitsAt, layoutHive, placementOf, rallyReach, restorePlacement, rotateLayout, spareInRange, turn,
+  FRANKENSTEIN, RALLY_SURE, RALLY_TILES, ROTATIONS, S6_ALTAR, SHELTER, TILE, V1_S6, V2_S6, VERSIONS, altarOf, applySwaps,
+  compareClaims, fitsAt, layoutHive, placementOf, rallyReach, restorePlacement, rotateLayout, spareInRange, turn,
 } from './layout.js'
 import { readMembers } from './sheet.js'
 
@@ -74,8 +74,8 @@ describe.each(VERSIONS)('version %s', (version) => {
     // the spread units, which pou-rocks' engine is not: the diamond, the circle and
     // v7 are the layouts where that moves someone, so those six are no longer its own.
     const movedForThoseWhoAsked = ['v3 spread', 'v3 top10', 'v4 spread', 'v4 top10', 'v7 spread', 'v7 top10'].includes(`v${version} ${name}`)
-    // v1-s6 is ours, not pou-rocks'.
-    it.skipIf(movedForThoseWhoAsked || version === V1_S6)("matches pou-rocks' own layout", () => {
+    // The Season 6 squares are ours, not pou-rocks'.
+    it.skipIf(movedForThoseWhoAsked || version === V1_S6 || version === V2_S6)("matches pou-rocks' own layout", () => {
       const want = expected[`v${version} ${name}`]
       expect(cells.map((c) => c.join()).join(' ')).toBe(want.cells)
       expect([layout.W, layout.H]).toEqual(want.size)
@@ -312,7 +312,7 @@ describe('Frankenstein’s rally range', () => {
   })
 })
 
-describe('v1-s6, the square with the Jörmungandr Altar', () => {
+describe('the Season 6 squares, with the Jörmungandr Altar', () => {
   const T = TILE
   /** Every tile the shelters, Frankenstein (4×4) and the Altar (3×3) cover, as "x,y". */
   function covered(layout) {
@@ -368,11 +368,6 @@ describe('v1-s6, the square with the Jörmungandr Altar', () => {
   })
 
   // The alliance holds at most 100. (Past 108 or so v1 itself leaves gaps in the rows it pulls in.)
-  it.each([60, 80, 90, 95, 97, 98, 99, 100])('never overlaps and leaves no free 3×3 inside, with %i members', (n) => {
-    const layout = layoutHive(singles(n), { version: V1_S6 })
-    expect(holes(covered(layout))).toEqual([])
-  })
-
   it('keeps v1’s members in v1’s cells: one quarter slid a tile north, all two tiles east of Frankenstein', () => {
     const list = singles(99)
     const v1 = layoutHive(list, { version: 1, spreadTop: true, spreadIndustry: true })
@@ -384,45 +379,74 @@ describe('v1-s6, the square with the Jörmungandr Altar', () => {
     expect(s6.altar).toEqual(S6_ALTAR)
   })
 
-  it('keeps all 99 surely in Frankenstein’s rally range', () => {
-    const counts = { sure: 0, likely: 0, out: 0 }
-    for (const c of layoutHive(singles(99), { version: V1_S6 }).memberCell.values()) counts[rallyReach(c)] += 1
-    expect(counts).toEqual({ sure: 99, likely: 0, out: 0 })
-  })
-
-  it('refuses a move onto the Altar, and drops such a move from a saved list', () => {
-    const layout = layoutHive(singles(99), { version: V1_S6 })
-    expect(fitsAt(layout.memberCell, 0, S6_ALTAR, layout.altar)).toBe(false)
-    expect(fitsAt(layout.memberCell, 0, [S6_ALTAR[0], S6_ALTAR[1] + T], layout.altar)).toBe(false)
-    const before = layout.memberCell.get(0)
-    applySwaps(layout.memberCell, [{ move: 0, to: S6_ALTAR }], layout.altar)
-    expect(layout.memberCell.get(0)).toBe(before)
-  })
-
-  it.each(ROTATIONS)('turns the Altar with the formation, and offers no spare place on it, at %i°', (degrees) => {
-    const layout = layoutHive(singles(99), { version: V1_S6 })
-    rotateLayout(layout, degrees)
-    expect(layout.altar).toEqual(turn(S6_ALTAR, degrees))
-    expect(holes(covered(layout))).toEqual([])
-    const spots = spareInRange(layout)
-    expect(spots.length).toBeGreaterThan(0)
-    for (const { cell } of spots) {
-      expect(Math.max(Math.abs(cell[0] - layout.altar[0]), Math.abs(cell[1] - layout.altar[1]))).toBeGreaterThanOrEqual(SHELTER)
-      expect(fitsAt(layout.memberCell, -1, cell, layout.altar)).toBe(true)
+  it('v2-s6: no empty tile shut in at all; the only gaps are the one-tile lanes, open to the edge', () => {
+    const layout = layoutHive(singles(99), { version: V2_S6 })
+    expect(layout.altar).toEqual([3.5 * T, -0.5 * T])
+    const tiles = covered(layout)
+    const has = (x, y) => tiles.has(`${x},${y}`)
+    const keys = [...tiles.keys()].map((k) => k.split(',').map(Number))
+    const [x0, x1] = [Math.min(...keys.map((k) => k[0])), Math.max(...keys.map((k) => k[0]))]
+    const [y0, y1] = [Math.min(...keys.map((k) => k[1])), Math.max(...keys.map((k) => k[1]))]
+    const any = (from, to, at) => { for (let k = from; k < to; k += 1) if (at(k)) return true; return false }
+    const shutIn = []
+    for (let x = x0; x <= x1; x += 1) {
+      for (let y = y0; y <= y1; y += 1) {
+        if (!has(x, y) && any(x0, x, (k) => has(k, y)) && any(x + 1, x1 + 1, (k) => has(k, y))
+          && any(y0, y, (k) => has(x, k)) && any(y + 1, y1 + 1, (k) => has(x, k))) shutIn.push(`${x},${y}`)
+      }
     }
-    // The canvas holds the Altar.
-    const [ax, ay] = layout.toPx(...layout.altar)
-    expect(ax - SHELTER / 2).toBeGreaterThan(0)
-    expect(ay - SHELTER / 2).toBeGreaterThan(0)
+    expect(shutIn).toEqual([])
+    // The lanes: one tile wide, through Frankenstein's south-east tile (1, 1).
+    for (const y of [-12, -6, 6, 12]) expect([has(0, y), has(1, y), has(2, y)]).toEqual([true, false, true])
+    for (const x of [-12, -6, 6, 12]) expect([has(x, 0), has(x, 1), has(x, 2)]).toEqual([true, false, true])
   })
 
-  it('gives a newcomer to a loaded map a free place clear of the Altar', () => {
-    const keyed = singles(99).map((m) => ({ ...m, key: `p${m.id}` }))
-    const placement = placementOf(layoutHive(keyed, { version: V1_S6 }).memberCell, keyed)
-    const now = keyed.concat([{ ...singles(1)[0], id: 200, key: 'new', name: 'New' }])
-    const again = layoutHive(now, { version: V1_S6 })
-    const r = restorePlacement(again, now, placement)
-    expect(r.added.map((m) => m.name)).toEqual(['New'])
-    expect(fitsAt(new Map([...again.memberCell].filter(([id]) => id !== 200)), 200, again.memberCell.get(200), again.altar)).toBe(true)
+  describe.each([V1_S6, V2_S6])('%s', (version) => {
+    it.each([60, 80, 90, 95, 97, 98, 99, 100])('never overlaps and leaves no free 3×3 inside, with %i members', (n) => {
+      const layout = layoutHive(singles(n), { version })
+      expect(holes(covered(layout))).toEqual([])
+    })
+
+    it('keeps all 99 surely in Frankenstein’s rally range', () => {
+      const counts = { sure: 0, likely: 0, out: 0 }
+      for (const c of layoutHive(singles(99), { version }).memberCell.values()) counts[rallyReach(c)] += 1
+      expect(counts).toEqual({ sure: 99, likely: 0, out: 0 })
+    })
+
+    it('refuses a move onto the Altar, and drops such a move from a saved list', () => {
+      const layout = layoutHive(singles(99), { version })
+      expect(fitsAt(layout.memberCell, 0, altarOf(version), layout.altar)).toBe(false)
+      expect(fitsAt(layout.memberCell, 0, [altarOf(version)[0], altarOf(version)[1] + T], layout.altar)).toBe(false)
+      const before = layout.memberCell.get(0)
+      applySwaps(layout.memberCell, [{ move: 0, to: altarOf(version) }], layout.altar)
+      expect(layout.memberCell.get(0)).toBe(before)
+    })
+
+    it.each(ROTATIONS)('turns the Altar with the formation, and offers no spare place on it, at %i°', (degrees) => {
+      const layout = layoutHive(singles(99), { version })
+      rotateLayout(layout, degrees)
+      expect(layout.altar).toEqual(turn(altarOf(version), degrees))
+      expect(holes(covered(layout))).toEqual([])
+      const spots = spareInRange(layout)
+      expect(spots.length).toBeGreaterThan(0)
+      for (const { cell } of spots) {
+        expect(Math.max(Math.abs(cell[0] - layout.altar[0]), Math.abs(cell[1] - layout.altar[1]))).toBeGreaterThanOrEqual(SHELTER)
+        expect(fitsAt(layout.memberCell, -1, cell, layout.altar)).toBe(true)
+      }
+      // The canvas holds the Altar.
+      const [ax, ay] = layout.toPx(...layout.altar)
+      expect(ax - SHELTER / 2).toBeGreaterThan(0)
+      expect(ay - SHELTER / 2).toBeGreaterThan(0)
+    })
+
+    it('gives a newcomer to a loaded map a free place clear of the Altar', () => {
+      const keyed = singles(99).map((m) => ({ ...m, key: `p${m.id}` }))
+      const placement = placementOf(layoutHive(keyed, { version }).memberCell, keyed)
+      const now = keyed.concat([{ ...singles(1)[0], id: 200, key: 'new', name: 'New' }])
+      const again = layoutHive(now, { version })
+      const r = restorePlacement(again, now, placement)
+      expect(r.added.map((m) => m.name)).toEqual(['New'])
+      expect(fitsAt(new Map([...again.memberCell].filter(([id]) => id !== 200)), 200, again.memberCell.get(200), again.altar)).toBe(true)
+    })
   })
 })

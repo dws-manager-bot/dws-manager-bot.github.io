@@ -35,19 +35,46 @@ export const LEGEND_HEIGHT = 64
    tiles across. Coordinates stay centered on Frankenstein, as everywhere here. */
 export const V1_S6 = '1-s6'
 export const ALTAR = 3 * TILE
-/** The Altar's middle, unturned: 4.5 tiles east of Frankenstein's, half a tile north. */
+/** v1-s6's Altar middle, unturned: 4.5 tiles east of Frankenstein's, half a tile north. */
 export const S6_ALTAR = [4.5 * TILE, -0.5 * TILE]
-const S6_EAST = 2 * TILE
 
-/** A v1 cell, on v1's own middle, where v1-s6 puts it. */
-const toS6 = ([x, y]) => [x + S6_EAST, x > 0 && y > 0 ? y - TILE : y]
+/* ---------- v2-s6: the square with one-tile lanes, and the Altar ----------
+   The same square, but every lane between the quarters is one tile wide, so
+   it is tighter all round. Frankenstein's 4×4 takes the north-west inner
+   shelter's place and the tile where the lanes cross; the Altar takes the
+   north-east inner shelter's place, right beside it. Two shelters' places go,
+   and the only empty ground inside is the lanes. A one-tile lane cannot run
+   through Frankenstein's middle, so the lattice is laid out on the
+   formation's own middle and moved onto Frankenstein's at the end. */
+export const V2_S6 = '2-s6'
 
-/** v1-s6's cells from v1's; other layouts' as they are. */
-const latticeFor = (version, cells) => (version === V1_S6 ? cells.map(toS6) : cells)
+/* Per Season 6 layout: the lane, where the lattice puts Frankenstein and the
+   Altar on its own middle (v2-s6; v1-s6 keeps v1's opening), and `place`, from
+   the lattice's middle to Frankenstein's. */
+const S6 = {
+  [V1_S6]: {
+    lane: 2 * TILE,
+    altar: S6_ALTAR,
+    place: ([x, y]) => [x + 2 * TILE, x > 0 && y > 0 ? y - TILE : y],
+  },
+  [V2_S6]: {
+    lane: TILE,
+    frankensteinOnLattice: [-1.5 * TILE, -1.5 * TILE],
+    altarOnLattice: [2 * TILE, -2 * TILE],
+    altar: [3.5 * TILE, -0.5 * TILE],
+    place: ([x, y]) => [x + 1.5 * TILE, y + 1.5 * TILE],
+  },
+}
 
-export const VERSIONS = [1, V1_S6, 2, 3, 4, 5, 6, 7, 8, 9]
+/** The Altar's middle for `version`, unturned, or null for a layout without one. */
+export const altarOf = (version) => S6[version]?.altar ?? null
+
+/** A Season 6 layout's cells, moved from its lattice onto Frankenstein; other layouts' as they are. */
+const latticeFor = (version, cells) => (S6[version] ? cells.map(S6[version].place) : cells)
+
+export const VERSIONS = [1, V1_S6, V2_S6, 2, 3, 4, 5, 6, 7, 8, 9]
 export const SHAPE_KEYS = {
-  1: 'square', [V1_S6]: 'square', 2: 'gap_square', 3: 'diamond', 4: 'circle', 5: 'heart',
+  1: 'square', [V1_S6]: 'square', [V2_S6]: 'square', 2: 'gap_square', 3: 'diamond', 4: 'circle', 5: 'heart',
   6: 'cat_face', 7: 'middle_finger', 8: 'skull', 9: 'snowflake',
 }
 
@@ -193,16 +220,23 @@ function candidateCells(version) {
     for (const x of axis) for (const y of axis) cells.push([x, y])
   } else {
     // Four quadrants of shelters packed edge to edge, with a two-tile lane
-    // along each axis.
+    // along each axis (one tile in v2-s6).
+    const lane = S6[version]?.lane ?? LANE
     for (const sx of [-1, 1]) {
       for (const sy of [-1, 1]) {
         for (let kx = 0; kx < HALF_GRID; kx += 1) {
           for (let ky = 0; ky < HALF_GRID; ky += 1) {
-            cells.push([sx * (LANE / 2 + (kx + 0.5) * SHELTER), sy * (LANE / 2 + (ky + 0.5) * SHELTER)])
+            cells.push([sx * (lane / 2 + (kx + 0.5) * SHELTER), sy * (lane / 2 + (ky + 0.5) * SHELTER)])
           }
         }
       }
     }
+  }
+  const { frankensteinOnLattice: f, altarOnLattice: a } = S6[version] || {}
+  if (f) {
+    // Off the lattice's middle: leave out exactly what Frankenstein and the Altar cover.
+    const reach = (FRANKENSTEIN + SHELTER) / 2 - 0.01
+    return cells.filter((c) => !(Math.abs(c[0] - f[0]) < reach && Math.abs(c[1] - f[1]) < reach) && !overlaps3(c, a))
   }
   const clear = FRANKENSTEIN / 2 + SHELTER / 2 + 4
   return cells.filter((c) => !(Math.abs(c[0]) < clear && Math.abs(c[1]) < clear))
@@ -494,9 +528,9 @@ export function layoutHive(members, options) {
   const freeInnermostFirst = free.slice().sort(byExposure)
   remaining.forEach((m, i) => memberCell.set(m.id, freeInnermostFirst[i]))
 
-  // Everything above ran on v1's own lattice; v1-s6 moves it into place last.
-  if (version === V1_S6) for (const [id, c] of memberCell) memberCell.set(id, toS6(c))
-  const altar = version === V1_S6 ? S6_ALTAR : null
+  // Everything above ran on the lattice's own middle; a Season 6 layout moves it onto Frankenstein last.
+  if (S6[version]) for (const [id, c] of memberCell) memberCell.set(id, S6[version].place(c))
+  const altar = altarOf(version)
   const placed = members.map((m) => memberCell.get(m.id))
 
   return {
@@ -714,7 +748,7 @@ export function spareInRange(layout) {
   const taken = [...layout.memberCell.values()]
   const clear = FRANKENSTEIN / 2 + SHELTER / 2
   let lattice = candidateCells(layout.version)
-  if (layout.version === V1_S6) lattice = latticeFor(V1_S6, lattice).map((c) => turn(c, layout.rotation || 0))
+  if (S6[layout.version]) lattice = latticeFor(layout.version, lattice).map((c) => turn(c, layout.rotation || 0))
   return lattice
     .filter((c) => tilesFromFrankenstein(c) <= RALLY_TILES + 1e-9)
     .filter((c) => Math.max(Math.abs(c[0]), Math.abs(c[1])) >= clear)

@@ -90,7 +90,7 @@ function fitName(ctx, name, width) {
 
 /**
  * Lays out `members` and draws them on `canvas`, sized to fit. Options:
- * version (1–9, or '1-s6', v1 with the Altar), showGroups, spreadTop, spreadIndustry, ts (the stamp under
+ * version (1–9, or '1-s6' / '2-s6', the squares with the Altar), showGroups, spreadTop, spreadIndustry, ts (the stamp under
  * the title), labels (see ENGLISH_LABELS), direction, the labels' ('rtl'
  * for Arabic), placement (a saved map's cells by player id, which replace
  * the layout's own: see restorePlacement), swaps, pairs of member ids an
@@ -347,7 +347,7 @@ function paint(ctx, layout, members, options, picture) {
     ctx.textAlign = 'left'
     x += 36
   }
-  const spacing = version === 2 ? label.gapEvery2 : `${label.lane} 2 ${label.tiles}`
+  const spacing = version === 2 ? label.gapEvery2 : version === '2-s6' ? `${label.lane} ${label.oneTile}` : `${label.lane} 2 ${label.tiles}`
   ctx.fillStyle = 'rgb(120,120,120)'
   ctx.textAlign = 'right'
   ctx.font = font(13)
