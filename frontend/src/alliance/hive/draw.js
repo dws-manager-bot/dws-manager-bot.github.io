@@ -8,8 +8,8 @@
  * size so it stays sharp on a phone and in the download.
  */
 import {
-  FRANKENSTEIN, LEGEND_HEIGHT, MARGIN, RALLY_SURE, RALLY_TILES, SHELTER, TILE, applySwaps, frame, isMove, keyOf, layoutHive,
-  rallyReach, restorePlacement, rotateLayout, round1, spareInRange, tilesFromFrankenstein,
+  ALTAR, FRANKENSTEIN, LEGEND_HEIGHT, MARGIN, RALLY_SURE, RALLY_TILES, SHELTER, TILE, applySwaps, frameWith, isMove, keyOf,
+  layoutHive, rallyReach, restorePlacement, rotateLayout, round1, spareInRange, tilesFromFrankenstein,
 } from './layout.js'
 
 export const SCALE = 2
@@ -41,6 +41,10 @@ export const ENGLISH_LABELS = {
   gapEvery2: '1-tile gap every 2 shelters',
   frank1: 'FRANKEN',
   frank2: 'STEIN',
+  altarShort: 'Altar',
+  altar1: 'Jörmungandr',
+  altar2: 'ALTAR',
+  altar3x3: 'Altar 3×3',
   shapeName: 'Square',
 }
 
@@ -86,7 +90,7 @@ function fitName(ctx, name, width) {
 
 /**
  * Lays out `members` and draws them on `canvas`, sized to fit. Options:
- * version (1–9), showGroups, spreadTop, spreadIndustry, ts (the stamp under
+ * version (1–9, or '1-s6', v1 with the Altar), showGroups, spreadTop, spreadIndustry, ts (the stamp under
  * the title), labels (see ENGLISH_LABELS), direction, the labels' ('rtl'
  * for Arabic), placement (a saved map's cells by player id, which replace
  * the layout's own: see restorePlacement), swaps, pairs of member ids an
@@ -101,16 +105,16 @@ function fitName(ctx, name, width) {
 export function drawHive(canvas, members, options, picture) {
   const layout = layoutHive(members, options)
   if (options.placement) layout.restored = restorePlacement(layout, members, options.placement)
-  applySwaps(layout.memberCell, options.swaps)
+  applySwaps(layout.memberCell, options.swaps, layout.altar)
   // A move can take a shelter past the layout's own bounds.
-  if (options.swaps?.some(isMove)) Object.assign(layout, frame(members.map((m) => layout.memberCell.get(m.id))))
+  if (options.swaps?.some(isMove)) Object.assign(layout, frameWith(members.map((m) => layout.memberCell.get(m.id)), layout.altar))
   layout.base = new Map(layout.memberCell)
   rotateLayout(layout, options.rotation)
   if (options.range) {
     const spots = spareInRange(layout)
     const { farthest } = layout
     // Room for the spare places too; the farthest shelter is still a member's.
-    Object.assign(layout, frame([...layout.memberCell.values(), ...spots.map((s) => s.cell)]), { farthest })
+    Object.assign(layout, frameWith([...layout.memberCell.values(), ...spots.map((s) => s.cell)], layout.altar), { farthest })
     layout.range = { spots, ...reachCounts(layout, members) }
   }
   canvas.width = SCALE * layout.W
@@ -297,6 +301,7 @@ function paint(ctx, layout, members, options, picture) {
   ctx.strokeStyle = 'rgb(230,210,120)'
   ctx.lineWidth = 3
   ctx.strokeRect(fx - frankHalf, fy - frankHalf, FRANKENSTEIN, FRANKENSTEIN)
+  if (layout.altar) paintAltar(ctx, toPx(...layout.altar), label, readerDirection)
 
   if (options.showGroups !== false) drawGroups(ctx, groups, memberCell, toPx, line)
   if (layout.range) paintRangeOver(ctx, layout, members)
@@ -317,7 +322,7 @@ function paint(ctx, layout, members, options, picture) {
   ctx.textAlign = 'right'
   ctx.font = font(20)
   ctx.fillText(
-    `${layout.N} ${label.shelters}  +  ${label.frankenstein}     Σ CP ${shortCp(layout.total)}`,
+    `${layout.N} ${label.shelters}  +  ${label.frankenstein}${layout.altar ? `  +  ${label.altarShort}` : ''}     Σ CP ${shortCp(layout.total)}`,
     W - MARGIN,
     30,
   )
@@ -347,10 +352,29 @@ function paint(ctx, layout, members, options, picture) {
   ctx.textAlign = 'right'
   ctx.font = font(13)
   ctx.fillText(
-    `v${version} (${label.shapeName}) · ${label.oneTile} = ${TILE}px · ${label.shelter3x3} · ${spacing}`,
+    `v${version} (${label.shapeName}) · ${label.oneTile} = ${TILE}px · ${label.shelter3x3}${layout.altar ? ` · ${label.altar3x3}` : ''} · ${spacing}`,
     W - MARGIN,
     legendY,
   )
+}
+
+/* The Jörmungandr Altar: a 3×3 block in the snake's teal, named on it. */
+function paintAltar(ctx, [x, y], label, direction) {
+  const half = ALTAR / 2
+  ctx.fillStyle = 'rgb(18,92,92)'
+  ctx.fillRect(x - half, y - half, ALTAR, ALTAR)
+  ctx.strokeStyle = 'rgb(120,220,200)'
+  ctx.lineWidth = 3
+  ctx.strokeRect(x - half, y - half, ALTAR, ALTAR)
+  ctx.fillStyle = 'rgb(235,250,245)'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.direction = direction
+  ctx.font = font(12)
+  ctx.fillText(label.altar1, x, y - 10)
+  ctx.font = font(15, 700)
+  ctx.fillText(label.altar2, x, y + 10)
+  ctx.direction = 'ltr'
 }
 
 /* Each stick group's outer edge in its color, bridging the one-tile gaps of

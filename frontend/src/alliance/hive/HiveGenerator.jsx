@@ -18,6 +18,10 @@
  * exactly, to swap from or turn. A map applied before that was saved is
  * redrawn from its settings and swaps instead, and checked against its picture.
  *
+ * Layout v1-s6 is v1 for Season 6: the same shelters, with one quarter slid a
+ * tile so the Jörmungandr Altar fits beside Frankenstein without leaving room
+ * for an enemy shelter (see layout.js). Moves keep clear of the Altar too.
+ *
  * "Rally range" draws, for the admin only, how far each shelter is from
  * Frankenstein against its 25-tile rally range, and the spare places still in
  * it. Apply always sends the map without it; Download saves what is shown.
@@ -34,11 +38,14 @@ import { useI18n } from '../../i18n/I18n.jsx'
 import { ENGLISH_LABELS, SCALE, drawHive } from './draw.js'
 import frankensteinUrl from './frankenstein.jpg'
 import {
-  ROTATIONS, SHAPE_KEYS, SHELTER, VERSIONS, fitsAt, isMove, memberAt, placementOf, snapToTile, tilesFromFrankenstein, turn,
+  ROTATIONS, SHAPE_KEYS, SHELTER, V1_S6, VERSIONS, fitsAt, isMove, memberAt, placementOf, snapToTile, tilesFromFrankenstein,
+  turn,
 } from './layout.js'
 import './hive.css'
 
 const SHAPE_EMOJI = { 5: '❤️', 6: '🐱', 7: '🖕', 8: '💀', 9: '❄️' }
+// Said after the shape's name in the Layout list.
+const SHAPE_NOTE = { [V1_S6]: ' + Jörmungandr Altar (S6)' }
 
 // How far, in CSS pixels, a press must travel before it is a drag and not a click.
 const DRAG_START = 5
@@ -139,7 +146,7 @@ function editsText(edits) {
  */
 function landing(layout, id, x, y) {
   const cell = snapToTile(...layout.fromPx(x, y))
-  return { cell, ok: fitsAt(layout.memberCell, id, cell) }
+  return { cell, ok: fitsAt(layout.memberCell, id, cell, layout.altar) }
 }
 
 export default function HiveGenerator() {
@@ -570,13 +577,14 @@ export default function HiveGenerator() {
           <select
             value={version}
             onChange={(e) => {
-              const next = Number(e.target.value)
-              if (discardSwaps()) setVersion(next)
+              // v1-s6 is the one version that is not a number.
+              const next = VERSIONS.find((v) => String(v) === e.target.value)
+              if (next !== undefined && discardSwaps()) setVersion(next)
             }}
           >
             {VERSIONS.map((v) => (
               <option key={v} value={v}>
-                {`v${v} · ${english.shape[SHAPE_KEYS[v]]}${SHAPE_EMOJI[v] ? ` ${SHAPE_EMOJI[v]}` : ''}`}
+                {`v${v} · ${english.shape[SHAPE_KEYS[v]]}${SHAPE_NOTE[v] || ''}${SHAPE_EMOJI[v] ? ` ${SHAPE_EMOJI[v]}` : ''}`}
               </option>
             ))}
           </select>
@@ -634,7 +642,7 @@ export default function HiveGenerator() {
           <p className="hive-hint muted" role="status">
             {selected !== null
               ? (blocked
-                ? `No room there for ${nameOf(selected)}: it would overlap a shelter or Frankenstein. Pick another place, or Esc to cancel.`
+                ? `No room there for ${nameOf(selected)}: it would overlap a shelter, Frankenstein or the Altar. Pick another place, or Esc to cancel.`
                 : `${nameOf(selected)} selected. Click another shelter to swap them, or empty ground to move it there; Esc cancels.`)
               : 'Drag a shelter onto another to swap them, or onto empty ground to move it. Or click one, then the other or the ground. Rally range makes room further out.'}
           </p>

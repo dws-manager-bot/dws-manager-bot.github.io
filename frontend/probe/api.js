@@ -42,7 +42,8 @@ const channels = [
 ]
 // Invented names: this file is public. The shapes match GET /players.
 const seen = (name, first_seen, last_seen = first_seen) => ({ name, first_seen, last_seen })
-const extra = Array.from({ length: 10 }, (_, i) => ({
+// ?extra=95 makes a full-size roster, for the hive map.
+const extra = Array.from({ length: Number(new URLSearchParams(location.search).get('extra')) || 10 }, (_, i) => ({
   id: `x${i}`, name: `Member ${i + 1}`, rank: 1 + (i % 4), industry_level: 3 + (i % 6),
   bgb_cp: 20000000 + i * 9000000, total_cp: 500000000 + i * 61000000, troop_cp: 300000000 + i * 17000000,
   hive_outermost: i === 3, hive_group: i % 4 === 0 ? 'Duo' : null,

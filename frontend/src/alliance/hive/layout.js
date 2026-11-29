@@ -23,11 +23,39 @@ export const MARGIN = 40
 export const TITLE_HEIGHT = 72
 export const LEGEND_HEIGHT = 64
 
-export const VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+/* ---------- v1-s6: the square, with the Jörmungandr Altar ----------
+   Season 6 adds a second alliance object, the Jörmungandr Altar (the "snake
+   pit"), which the game sizes from the snake's monster row: 3×3, like a
+   shelter. v1's opening round Frankenstein is 8×8, and a 3-tile Altar next to
+   a 4-tile Frankenstein always leaves a free 3×3 beside it, room for an enemy
+   to teleport in. So v1-s6 is v1, the same cells and the same members in them,
+   with the south-east quarter slid one tile north (that half of the east-west
+   lane narrows to one tile), Frankenstein two tiles west of the formation's
+   middle, and the Altar east of it, a tile apart. Every gap left is at most two
+   tiles across. Coordinates stay centered on Frankenstein, as everywhere here. */
+export const V1_S6 = '1-s6'
+export const ALTAR = 3 * TILE
+/** The Altar's middle, unturned: 4.5 tiles east of Frankenstein's, half a tile north. */
+export const S6_ALTAR = [4.5 * TILE, -0.5 * TILE]
+const S6_EAST = 2 * TILE
+
+/** A v1 cell, on v1's own middle, where v1-s6 puts it. */
+const toS6 = ([x, y]) => [x + S6_EAST, x > 0 && y > 0 ? y - TILE : y]
+
+/** v1-s6's cells from v1's; other layouts' as they are. */
+const latticeFor = (version, cells) => (version === V1_S6 ? cells.map(toS6) : cells)
+
+export const VERSIONS = [1, V1_S6, 2, 3, 4, 5, 6, 7, 8, 9]
 export const SHAPE_KEYS = {
-  1: 'square', 2: 'gap_square', 3: 'diamond', 4: 'circle', 5: 'heart',
+  1: 'square', [V1_S6]: 'square', 2: 'gap_square', 3: 'diamond', 4: 'circle', 5: 'heart',
   6: 'cat_face', 7: 'middle_finger', 8: 'skull', 9: 'snowflake',
 }
+
+/** True when 3×3 things centered at `a` and `b` overlap. */
+const overlaps3 = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) < SHELTER - 0.01
+
+/** The canvas for `cells`, with the Altar inside it too. */
+export const frameWith = (cells, altar) => (altar ? { ...frame([...cells, altar]), farthest: frame(cells).farthest } : frame(cells))
 
 const GAP_SQUARE = 2
 const DIAMOND = 3
@@ -466,11 +494,18 @@ export function layoutHive(members, options) {
   const freeInnermostFirst = free.slice().sort(byExposure)
   remaining.forEach((m, i) => memberCell.set(m.id, freeInnermostFirst[i]))
 
+  // Everything above ran on v1's own lattice; v1-s6 moves it into place last.
+  if (version === V1_S6) for (const [id, c] of memberCell) memberCell.set(id, toS6(c))
+  const altar = version === V1_S6 ? S6_ALTAR : null
+  const placed = members.map((m) => memberCell.get(m.id))
+
   return {
     memberCell,
     groups,
-    ...frame(members.map((m) => memberCell.get(m.id))),
-    farthest: Math.max(...cells.map((c) => Math.hypot(c[0], c[1]))) / TILE + 1.5,
+    ...frameWith(placed, altar),
+    farthest: Math.max(...placed.map((c) => Math.hypot(c[0], c[1]))) / TILE + 1.5,
+    altar,
+    rotation: 0,
     version,
     N: count,
     total: members.reduce((sum, m) => sum + m.cp, 0),
@@ -517,12 +552,16 @@ export function snapToTile(x, y) {
   return [snap(x), snap(y)]
 }
 
-/** True when member `id`'s shelter could stand at `cell` without overlapping anything. */
-export function fitsAt(memberCell, id, cell) {
+/**
+ * True when member `id`'s shelter could stand at `cell` without overlapping
+ * anything: another shelter, Frankenstein, or the Altar at `altar` if there is one.
+ */
+export function fitsAt(memberCell, id, cell, altar = null) {
   const clearOfFrankenstein = Math.max(Math.abs(cell[0]), Math.abs(cell[1])) >= (FRANKENSTEIN + SHELTER) / 2 - 0.01
   if (!clearOfFrankenstein) return false
+  if (altar && overlaps3(cell, altar)) return false
   for (const [other, c] of memberCell) {
-    if (other !== id && Math.max(Math.abs(c[0] - cell[0]), Math.abs(c[1] - cell[1])) < SHELTER - 0.01) return false
+    if (other !== id && overlaps3(c, cell)) return false
   }
   return true
 }
@@ -530,9 +569,10 @@ export function fitsAt(memberCell, id, cell) {
 /**
  * Applies `edits`, in order, to `memberCell` in place. An edit is a swap, a
  * pair of member ids, or a move, { move: id, to: [x, y] }. A swap naming a
- * member who is not on the map is skipped, and so is a move that no longer fits.
+ * member who is not on the map is skipped, and so is a move that no longer
+ * fits, the Altar at `altar` included.
  */
-export function applySwaps(memberCell, edits) {
+export function applySwaps(memberCell, edits, altar = null) {
   for (const edit of edits || []) {
     if (Array.isArray(edit)) {
       const [a, b] = edit
@@ -540,7 +580,7 @@ export function applySwaps(memberCell, edits) {
       const cell = memberCell.get(a)
       memberCell.set(a, memberCell.get(b))
       memberCell.set(b, cell)
-    } else if (edit && memberCell.has(edit.move) && fitsAt(memberCell, edit.move, edit.to)) {
+    } else if (edit && memberCell.has(edit.move) && fitsAt(memberCell, edit.move, edit.to, altar)) {
       memberCell.set(edit.move, edit.to)
     }
   }
@@ -575,11 +615,13 @@ export function turn([x, y], degrees) {
   return [x, y]
 }
 
-/** Turns every shelter of `layout` by `degrees` clockwise, in place, and refits the canvas. */
+/** Turns every shelter of `layout`, and the Altar, by `degrees` clockwise, in place, and refits the canvas. */
 export function rotateLayout(layout, degrees) {
   if (!degrees) return layout
   for (const [id, cell] of layout.memberCell) layout.memberCell.set(id, turn(cell, degrees))
-  return Object.assign(layout, frame([...layout.memberCell.values()]))
+  if (layout.altar) layout.altar = turn(layout.altar, degrees)
+  layout.rotation = ((layout.rotation || 0) + degrees) % 360
+  return Object.assign(layout, frameWith([...layout.memberCell.values()], layout.altar))
 }
 
 /* ---------- a saved map ----------
@@ -609,10 +651,11 @@ export function restorePlacement(layout, members, placement) {
   if (added.length) {
     const taken = [...memberCell.values()]
     const clearOf = (c) => Math.max(Math.abs(c[0]), Math.abs(c[1])) >= FRANKENSTEIN / 2 + SHELTER / 2
-      && taken.every((t) => Math.max(Math.abs(t[0] - c[0]), Math.abs(t[1] - c[1])) >= SHELTER - 0.01)
+      && !(layout.altar && overlaps3(c, layout.altar))
+      && taken.every((t) => !overlaps3(t, c))
     // The empty saved cells first, then the rest of the layout's lattice.
     const byRadius = (a, b) => radius2(a) - radius2(b) || a[1] - b[1] || a[0] - b[0]
-    const lattice = chooseCells(layout.version, members.length + placement.length).chosen
+    const lattice = latticeFor(layout.version, chooseCells(layout.version, members.length + placement.length).chosen)
     const candidates = [...empty.sort(byRadius), ...lattice.sort(byRadius)]
     for (const m of [...added].sort(byOuterClaim)) {
       const cell = candidates.find(clearOf)
@@ -623,7 +666,7 @@ export function restorePlacement(layout, members, placement) {
   }
 
   layout.memberCell = memberCell
-  Object.assign(layout, frame(members.map((m) => memberCell.get(m.id))))
+  Object.assign(layout, frameWith(members.map((m) => memberCell.get(m.id)), layout.altar))
   const filled = new Set([...memberCell.values()].map(keyOf))
   return { kept: members.length - added.length, added, empty: empty.filter((c) => !filled.has(keyOf(c))).length }
 }
@@ -663,16 +706,20 @@ export function rallyReach(c) {
 
 /**
  * The empty places on the layout's own lattice where one more shelter would
- * still be in rally range: clear of every shelter and of Frankenstein,
- * nearest first. Turned like the formation, which leaves the lattice as it was.
+ * still be in rally range: clear of every shelter, of Frankenstein and of the
+ * Altar, nearest first. Turned like the formation: a symmetric lattice is the
+ * same either way, v1-s6's is not.
  */
 export function spareInRange(layout) {
   const taken = [...layout.memberCell.values()]
   const clear = FRANKENSTEIN / 2 + SHELTER / 2
-  return candidateCells(layout.version)
+  let lattice = candidateCells(layout.version)
+  if (layout.version === V1_S6) lattice = latticeFor(V1_S6, lattice).map((c) => turn(c, layout.rotation || 0))
+  return lattice
     .filter((c) => tilesFromFrankenstein(c) <= RALLY_TILES + 1e-9)
     .filter((c) => Math.max(Math.abs(c[0]), Math.abs(c[1])) >= clear)
-    .filter((c) => taken.every((t) => Math.max(Math.abs(t[0] - c[0]), Math.abs(t[1] - c[1])) >= SHELTER - 0.01))
+    .filter((c) => !(layout.altar && overlaps3(c, layout.altar)))
+    .filter((c) => taken.every((t) => !overlaps3(t, c)))
     .map((c) => ({ cell: c, tiles: tilesFromFrankenstein(c), reach: rallyReach(c) }))
     .sort((a, b) => a.tiles - b.tiles)
 }
