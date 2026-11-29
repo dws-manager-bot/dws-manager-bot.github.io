@@ -4,7 +4,7 @@ import roster from './fixtures/roster.csv?raw'
 // roster.csv, so these tests hold the port to that site's results.
 import expected from './fixtures/expected-layouts.json'
 import {
-  FRANKENSTEIN, RALLY_SURE, RALLY_TILES, ROTATIONS, S6_ALTAR, SHELTER, TILE, V1_S6, V2_S6, VERSIONS, altarOf, applySwaps,
+  FRANKENSTEIN, RALLY_SURE, RALLY_TILES, ROTATIONS, S6_ALTAR, SHELTER, TILE, V1_S6, V2_S6, V3_S6, VERSIONS, altarOf, applySwaps,
   compareClaims, fitsAt, layoutHive, placementOf, rallyReach, restorePlacement, rotateLayout, spareInRange, turn,
 } from './layout.js'
 import { readMembers } from './sheet.js'
@@ -75,7 +75,7 @@ describe.each(VERSIONS)('version %s', (version) => {
     // v7 are the layouts where that moves someone, so those six are no longer its own.
     const movedForThoseWhoAsked = ['v3 spread', 'v3 top10', 'v4 spread', 'v4 top10', 'v7 spread', 'v7 top10'].includes(`v${version} ${name}`)
     // The Season 6 squares are ours, not pou-rocks'.
-    it.skipIf(movedForThoseWhoAsked || version === V1_S6 || version === V2_S6)("matches pou-rocks' own layout", () => {
+    it.skipIf(movedForThoseWhoAsked || version === V1_S6 || version === V2_S6 || version === V3_S6)("matches pou-rocks' own layout", () => {
       const want = expected[`v${version} ${name}`]
       expect(cells.map((c) => c.join()).join(' ')).toBe(want.cells)
       expect([layout.W, layout.H]).toEqual(want.size)
@@ -447,6 +447,57 @@ describe('the Season 6 squares, with the Jörmungandr Altar', () => {
       const r = restorePlacement(again, now, placement)
       expect(r.added.map((m) => m.name)).toEqual(['New'])
       expect(fitsAt(new Map([...again.memberCell].filter(([id]) => id !== 200)), 200, again.memberCell.get(200), again.altar)).toBe(true)
+    })
+  })
+
+  describe('v3-s6, after the Altar left', () => {
+    it('keeps every member in v2-s6’s place, with Frankenstein a tile east, over the Altar’s', () => {
+      const list = singles(99)
+      const v2 = layoutHive(list, { version: V2_S6, spreadTop: true, spreadIndustry: true })
+      const v3 = layoutHive(list, { version: V3_S6, spreadTop: true, spreadIndustry: true })
+      expect(v3.altar).toBeNull()
+      for (const m of list) {
+        const [x, y] = v2.memberCell.get(m.id)
+        expect(v3.memberCell.get(m.id)).toEqual([x - T, y])
+      }
+    })
+
+    it.each([60, 80, 90, 95, 97, 98, 99, 100])('never overlaps and leaves no free 3×3 inside, with %i members', (n) => {
+      expect(holes(covered(layoutHive(singles(n), { version: V3_S6 })))).toEqual([])
+    })
+
+    it('leaves one tile west of Frankenstein and two east, where the inner places were', () => {
+      const tiles = covered(layoutHive(singles(99), { version: V3_S6 }))
+      for (const y of [-2, -1, 0]) {
+        expect([-4, -3, -2, 1, 2, 3, 4].map((x) => tiles.get(`${x},${y}`)?.split(' ')[0] ?? null))
+          .toEqual(['shelter', null, 'Frankenstein', 'Frankenstein', null, null, 'shelter'])
+      }
+    })
+
+    it('keeps all 99 surely in Frankenstein’s rally range', () => {
+      const counts = { sure: 0, likely: 0, out: 0 }
+      for (const c of layoutHive(singles(99), { version: V3_S6 }).memberCell.values()) counts[rallyReach(c)] += 1
+      expect(counts).toEqual({ sure: 99, likely: 0, out: 0 })
+    })
+
+    it.each(ROTATIONS)('turns with no hole, and its spare places fit, at %i°', (degrees) => {
+      const layout = layoutHive(singles(99), { version: V3_S6 })
+      rotateLayout(layout, degrees)
+      expect(holes(covered(layout))).toEqual([])
+      const spots = spareInRange(layout)
+      expect(spots.length).toBeGreaterThan(0)
+      for (const { cell } of spots) expect(fitsAt(layout.memberCell, -1, cell)).toBe(true)
+    })
+
+    it('takes back a v2-s6 placement moved a tile west, and the hole the Altar left is not offered', () => {
+      const keyed = singles(99).map((m) => ({ ...m, key: `p${m.id}` }))
+      const placement = placementOf(layoutHive(keyed, { version: V2_S6 }).memberCell, keyed)
+        .map(([key, x, y]) => [key, x - T, y])
+      const again = layoutHive(keyed, { version: V3_S6 })
+      const r = restorePlacement(again, keyed, placement)
+      expect(r.added).toEqual([])
+      expect(holes(covered(again))).toEqual([])
+      for (const { cell } of spareInRange(again)) expect(Math.hypot(...cell) / T).toBeGreaterThan(5)
     })
   })
 })

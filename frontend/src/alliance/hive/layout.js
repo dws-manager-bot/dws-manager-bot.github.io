@@ -48,8 +48,16 @@ export const S6_ALTAR = [4.5 * TILE, -0.5 * TILE]
    formation's own middle and moved onto Frankenstein's at the end. */
 export const V2_S6 = '2-s6'
 
+/* ---------- v3-s6: v2-s6 without the Altar ----------
+   The Jörmungandr Altar is gone, and its place would be a free 3×3 right
+   inside the hive. Every shelter stays where v2-s6 has it; Frankenstein's 4×4
+   moves one tile east, onto the north lane, so it covers the lane crossing and
+   part of both north inner places. What is left of them is one tile wide on
+   the west and two on the east, joined to the lanes: no room for a shelter. */
+export const V3_S6 = '3-s6'
+
 /* Per Season 6 layout: the lane, where the lattice puts Frankenstein and the
-   Altar on its own middle (v2-s6; v1-s6 keeps v1's opening), and `place`, from
+   Altar on its own middle (v2-s6, v3-s6; v1-s6 keeps v1's opening), and `place`, from
    the lattice's middle to Frankenstein's. */
 const S6 = {
   [V1_S6]: {
@@ -64,6 +72,11 @@ const S6 = {
     altar: [3.5 * TILE, -0.5 * TILE],
     place: ([x, y]) => [x + 1.5 * TILE, y + 1.5 * TILE],
   },
+  [V3_S6]: {
+    lane: TILE,
+    frankensteinOnLattice: [-0.5 * TILE, -1.5 * TILE],
+    place: ([x, y]) => [x + 0.5 * TILE, y + 1.5 * TILE],
+  },
 }
 
 /** The Altar's middle for `version`, unturned, or null for a layout without one. */
@@ -72,9 +85,9 @@ export const altarOf = (version) => S6[version]?.altar ?? null
 /** A Season 6 layout's cells, moved from its lattice onto Frankenstein; other layouts' as they are. */
 const latticeFor = (version, cells) => (S6[version] ? cells.map(S6[version].place) : cells)
 
-export const VERSIONS = [1, V1_S6, V2_S6, 2, 3, 4, 5, 6, 7, 8, 9]
+export const VERSIONS = [1, V1_S6, V2_S6, V3_S6, 2, 3, 4, 5, 6, 7, 8, 9]
 export const SHAPE_KEYS = {
-  1: 'square', [V1_S6]: 'square', [V2_S6]: 'square', 2: 'gap_square', 3: 'diamond', 4: 'circle', 5: 'heart',
+  1: 'square', [V1_S6]: 'square', [V2_S6]: 'square', [V3_S6]: 'square', 2: 'gap_square', 3: 'diamond', 4: 'circle', 5: 'heart',
   6: 'cat_face', 7: 'middle_finger', 8: 'skull', 9: 'snowflake',
 }
 
@@ -236,7 +249,7 @@ function candidateCells(version) {
   if (f) {
     // Off the lattice's middle: leave out exactly what Frankenstein and the Altar cover.
     const reach = (FRANKENSTEIN + SHELTER) / 2 - 0.01
-    return cells.filter((c) => !(Math.abs(c[0] - f[0]) < reach && Math.abs(c[1] - f[1]) < reach) && !overlaps3(c, a))
+    return cells.filter((c) => !(Math.abs(c[0] - f[0]) < reach && Math.abs(c[1] - f[1]) < reach) && !(a && overlaps3(c, a)))
   }
   const clear = FRANKENSTEIN / 2 + SHELTER / 2 + 4
   return cells.filter((c) => !(Math.abs(c[0]) < clear && Math.abs(c[1]) < clear))

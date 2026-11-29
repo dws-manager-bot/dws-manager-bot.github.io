@@ -21,7 +21,8 @@
  * Layouts v1-s6 and v2-s6 are the square for Season 6, with the Jörmungandr
  * Altar beside Frankenstein and no room left inside for an enemy shelter:
  * v1-s6 is v1 with one quarter slid a tile, v2-s6 the square with one-tile
- * lanes (see layout.js). Moves keep clear of the Altar too.
+ * lanes (see layout.js). Moves keep clear of the Altar too. v3-s6 is v2-s6
+ * after the Altar left: the same shelters, Frankenstein a tile east over its spot.
  *
  * "Rally range" draws, for the admin only, how far each shelter is from
  * Frankenstein against its 25-tile rally range, and the spare places still in
@@ -39,14 +40,14 @@ import { useI18n } from '../../i18n/I18n.jsx'
 import { ENGLISH_LABELS, SCALE, drawHive } from './draw.js'
 import frankensteinUrl from './frankenstein.jpg'
 import {
-  ROTATIONS, SHAPE_KEYS, SHELTER, V1_S6, V2_S6, VERSIONS, fitsAt, isMove, memberAt, placementOf, snapToTile, tilesFromFrankenstein,
+  ROTATIONS, SHAPE_KEYS, SHELTER, V1_S6, V2_S6, V3_S6, VERSIONS, fitsAt, isMove, memberAt, placementOf, snapToTile, tilesFromFrankenstein,
   turn,
 } from './layout.js'
 import './hive.css'
 
 const SHAPE_EMOJI = { 5: '❤️', 6: '🐱', 7: '🖕', 8: '💀', 9: '❄️' }
 // Said after the shape's name in the Layout list.
-const SHAPE_NOTE = { [V1_S6]: ' + Jörmungandr Altar (S6)', [V2_S6]: ', 1-tile lanes + Jörmungandr Altar (S6)' }
+const SHAPE_NOTE = { [V1_S6]: ' + Jörmungandr Altar (S6)', [V2_S6]: ', 1-tile lanes + Jörmungandr Altar (S6)', [V3_S6]: ', 1-tile lanes, no Altar (S6)' }
 
 // How far, in CSS pixels, a press must travel before it is a drag and not a click.
 const DRAG_START = 5
