@@ -22,11 +22,17 @@ export const SWATCHES = [
 
 /**
  * The map colored camp against camp, in place of the alliances: season 6 has
- * eight camps, one color each. They are the swatches above, in order, so they
- * carry the same validation (colorblind separation of neighbors, lightness
- * band) on the sand map and on the dark cards alike.
+ * eight camps, one color each. They are the game's own: the script
+ * AllianceCityOccupyInfo maps camp N to row 55 + N of the worldcity_color table
+ * (build 1.250.672), and this is each row's inner shade, so the site's camps
+ * look like the game's camp-color map mode. Unlike the swatches above they are
+ * not validated for colorblind separation: camps 2 and 3 (salmon, orange) and
+ * 5 and 6 (lime, green) sit close, and the camp labels carry the difference.
  */
-export const CAMP_COLORS = Object.fromEntries(SWATCHES.map((c, i) => [i + 1, c]))
+export const CAMP_COLORS = {
+  1: '#db52ad', 2: '#ff7854', 3: '#ef8635', 4: '#c9d823',
+  5: '#8ad82d', 6: '#36cc34', 7: '#39cdd6', 8: '#7787f9',
+}
 
 /**
  * A color for a new alliance: a shade of its camp's color nobody has taken,
