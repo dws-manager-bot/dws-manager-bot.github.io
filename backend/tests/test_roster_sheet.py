@@ -174,6 +174,9 @@ async def test_applying_writes_exactly_what_was_shown(client_factory):
         assert r.status_code == 200, r.text
         listed = {p["name"]: p for p in (await c.get("/players")).json()}
     assert listed["Dubai88"]["bgb_cp"] == 300_000_000
+    # dated by the sheet's as-of day, not the upload
+    assert listed["Dubai88"]["read_on"] == {"bgb_cp": "2026-09-25"}
+    assert listed["Hoshiko"]["read_on"] == {"bgb_cp": "2026-09-25"}
     assert listed["Sandy"]["active"] is True
     assert [(n["name"], n["last_seen"]) for n in listed["Sandy"]["names"]] == [
         ("SandySQ", "2026-09-09"), ("Sandy", "2026-09-25")]     # the old name is kept

@@ -244,6 +244,7 @@ async def test_a_corrected_cp_updates_the_member_too(client_factory):
     async with client_factory.maker() as s:
         player = await s.get(Player, __import__("uuid").UUID(people[0][1]))
         assert player.bgb_cp == 311_000_000
+        assert set(player.read_on) == {"bgb_cp"}     # and dates it
         seat = await s.scalar(select(BgbRegistration).where(BgbRegistration.name == people[0][0]))
         assert seat.bgb_cp == 311_000_000
 

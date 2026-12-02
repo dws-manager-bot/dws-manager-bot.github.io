@@ -219,3 +219,17 @@ async def test_hive_flags_are_set_and_cleared(client_factory):
         cleared = (await c.patch(f"/players/{made['id']}",
                                  json={"hive_outermost": None, "hive_group": None})).json()
         assert cleared["hive_outermost"] is True and cleared["hive_group"] is None
+
+
+@pytest.mark.asyncio
+async def test_each_field_keeps_the_day_it_was_written(client_factory, monkeypatch):
+    async with client_factory(ADMIN) as c:
+        p = await _add(c, "Dubai88", bgb_cp=278_997_886, rank=4)
+        # set on creation: only the fields given
+        assert p["read_on"] == {"bgb_cp": "2026-09-09", "rank": "2026-09-09"}
+        monkeypatch.setattr(players, "_today", lambda: DAY2)
+        got = (await c.patch(f"/players/{p['id']}",
+                             json={"bgb_cp": 280_000_000, "rank": 4, "notes": "x"})).json()
+    # bgb_cp changed, so it is dated today; rank was sent unchanged and keeps its day;
+    # notes are not tracked at all
+    assert got["read_on"] == {"bgb_cp": "2026-09-23", "rank": "2026-09-09"}

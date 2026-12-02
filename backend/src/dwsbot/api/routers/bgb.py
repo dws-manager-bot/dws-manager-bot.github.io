@@ -36,6 +36,7 @@ from ...schemas import (
     BgbSheetRowIn,
     BgbTeamOut,
 )
+from ...servertime import SERVER_TZ
 from ..deps import AdminUser, DbSession, write_audit
 
 router = APIRouter(prefix="/bgb", tags=["bgb"])
@@ -163,8 +164,10 @@ async def apply_roster(payload: BgbRosterApplyIn, session: DbSession, user: Admi
             player_id=uuid.UUID(seat.player_id) if seat.player_id else None))
 
     by_id = {str(p.id): p for p in players}
+    read = dt.datetime.now(SERVER_TZ).date()
     for change in plan.cp_changes:
         by_id[change.player_id].bgb_cp = change.after
+        by_id[change.player_id].mark_read(["bgb_cp"], read)
 
     counts = {t: {"starters": len(plan.of(t, sheet.STARTER)),
                   "substitutes": len(plan.of(t, sheet.SUBSTITUTE)),

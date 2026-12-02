@@ -84,6 +84,10 @@ class Member(Base, TimestampMixin):
         return f"<Member {self.game_name or self.discord_name} R{self.rank}>"
 
 
+# Player fields whose last-written day is kept in Player.read_on.
+READ_ON_FIELDS = ("rank", "industry_level", "bgb_cp", "total_cp", "arena_cp", "faction")
+
+
 class Player(Base, TimestampMixin):
     """One in-game account, followed across nickname changes.
 
@@ -108,6 +112,24 @@ class Player(Base, TimestampMixin):
     # BigInteger: the top total CP is already 1.6 billion, and int4 stops at 2.1.
     bgb_cp: Mapped[int | None] = mapped_column(BigInteger)
     total_cp: Mapped[int | None] = mapped_column(BigInteger)
+    # The power the member fights with in the Arena, as `al.arena.power` and the
+    # Arena rankings give it. Not a part of total_cp; null until read.
+    arena_cp: Mapped[int | None] = mapped_column(BigInteger)
+    # Main faction, Fighter, Shooter or Rider: the one at least three of the five
+    # heroes in the Arena defense belong to. Null when no lineup has been read.
+    faction: Mapped[str | None] = mapped_column(String(16))
+    # The day each of these was last written, {"bgb_cp": "2026-12-03", ...}: they
+    # come off different screens on different days. The CP parts share cp_read_on
+    # instead. A field missing here was last set before dates were kept.
+    # (The migration gives it a server default of {}.)
+    read_on: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+
+    def mark_read(self, fields, day: date) -> None:
+        """Stamp `day` on each of `fields` that read_on tracks."""
+        hit = [f for f in fields if f in READ_ON_FIELDS]
+        if hit:
+            # A new dict, not an in-place edit: a JSONB column only saves on assignment.
+            self.read_on = {**(self.read_on or {}), **{f: day.isoformat() for f in hit}}
     # The game's own account id, read off the member scan. Unlike the nickname it
     # survives every rename, so it is what a later scan is matched on.
     game_uid: Mapped[str | None] = mapped_column(String(32), unique=True)

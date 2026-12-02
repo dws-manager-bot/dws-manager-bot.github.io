@@ -320,6 +320,7 @@ main:has(> .sg) { max-width: none; padding: 0; }
   grid-area: title; font-weight: 600; font-size: 15px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+.faction-icon { width: 18px; height: 18px; vertical-align: -3px; margin-right: 6px; flex-shrink: 0; }
 .lrow-meta {
   grid-area: meta; display: flex; align-items: center; gap: 10px;
   min-width: 0; font-size: 12.5px; color: var(--muted); flex-wrap: wrap;
@@ -652,7 +653,10 @@ a:where(:not(.sg *)) { color: var(--accent); text-underline-offset: 2px; }
   margin-bottom: 16px; min-width: 0;
 }
 .members-tools input { flex: 1 1 240px; min-width: 0; }
-.members-tools .row { flex: none; }
+.members-tools .row { flex: 0 1 auto; min-width: 0; }
+.members-sort { flex-wrap: nowrap; }
+.members-sort select { width: auto; min-width: 0; }
+.members-sort select:first-child { flex: 1 1 auto; }
 
 /* The roster spreadsheet panel: a row of controls that wraps on a phone, then
    the changes the file would make. */

@@ -6,6 +6,7 @@ import ListRow from '../components/ListRow.jsx'
 import ListSection from '../components/ListSection.jsx'
 import RosterImport from '../components/RosterImport.jsx'
 import { full, short } from '../lib/cp.js'
+import FactionIcon from '../components/FactionIcon.jsx'
 
 /**
  * Every game account the alliance tracks, followed across nickname changes.
@@ -21,6 +22,10 @@ import { full, short } from '../lib/cp.js'
 const fmtDay = (d) =>
   new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' })
     .format(new Date(`${d}T00:00:00Z`))
+/* The day a value was last written, beside it: BGB, total and arena CP, faction,
+   rank and level come off different screens on different days (read_on); the CP
+   parts are read together (cp_read_on). Nothing when no date was kept. */
+const On = ({ d }) => (d ? <span className="muted read-on"> · {fmtDay(d)}</span> : null)
 const seen = (n) => {
   if (!n.first_seen) return ''
   return n.first_seen === n.last_seen || !n.last_seen
@@ -50,12 +55,49 @@ const CP_PARTS = [
   ['armor_cp', 'Armor CP'],
 ]
 
-const SORTS = [
-  ['bgb', 'BGB CP'],
-  ['total', 'Total CP'],
-  ['rank', 'Rank'],
-  ['name', 'Name'],
+/* Every way the list can be ordered, grouped as the dropdown shows them. `get` is
+   the value sorted on (null sorts last either way); `tag` is the short label a row
+   shows its value under when that sort is on; `then` breaks ties. Numbers start
+   high to low, words A to Z. */
+const firstSeen = (p) => p.names.reduce((d, n) => (n.first_seen && (!d || n.first_seen < d) ? n.first_seen : d), null)
+/* Total CP without troops: the other parts added up, read together, which is total
+   minus troop CP as of that read. Not today's total minus an older troop figure,
+   which would count every troop lost since as other CP. Null until the parts are read. */
+const withoutTroops = (p) => {
+  const rest = CP_PARTS.filter(([f]) => f !== 'troop_cp').map(([f]) => p[f])
+  return p.cp_read_on && rest.some((v) => v != null) ? rest.reduce((sum, v) => sum + (v ?? 0), 0) : null
+}
+const SORT_GROUPS = [
+  ['Power', [
+    { key: 'bgb', label: 'BGB CP', tag: 'BGB', get: (p) => p.bgb_cp },
+    { key: 'total', label: 'Total CP', tag: 'total', get: (p) => p.total_cp },
+    { key: 'arena', label: 'Arena CP', tag: 'Arena', get: (p) => p.arena_cp },
+    { key: 'peak', label: 'Peak CP', tag: 'peak', get: (p) => p.peak_cp },
+    { key: 'no_troops', label: 'Total CP without troops', tag: 'w/o troops', get: withoutTroops },
+  ]],
+  ['Parts of total CP', CP_PARTS.map(([field, label]) => (
+    { key: field, label, tag: label.replace(/ CP$/, ''), get: (p) => p[field] }
+  ))],
+  ['Member', [
+    { key: 'rank', label: 'Rank', get: (p) => p.rank, then: 'bgb' },
+    { key: 'industry', label: 'Industry level', get: (p) => p.industry_level, then: 'bgb' },
+    { key: 'faction', label: 'Faction', text: true, get: (p) => p.faction, then: 'bgb' },
+    { key: 'hive', label: 'Hive map group', text: true, get: (p) => p.hive_group || null, then: 'bgb' },
+    { key: 'name', label: 'Name', text: true, get: (p) => p.name },
+    { key: 'first_seen', label: 'First seen', date: true, get: firstSeen },
+    { key: 'updated', label: 'Last updated', date: true, desc: true, get: (p) => p.updated_at },
+  ]],
 ]
+const SORTS = Object.fromEntries(SORT_GROUPS.flatMap(([, list]) => list.map((s) => [s.key, s])))
+/* Where each kind of sort starts: numbers high to low, words A to Z, dates as the
+   sort says (oldest first unless `desc`). The second dropdown's wording follows. */
+const startsHigh = (s) => (s.date ? Boolean(s.desc) : !s.text)
+const ORDERS = {
+  number: [['high', 'High → low'], ['low', 'Low → high']],
+  text: [['low', 'A → Z'], ['high', 'Z → A']],
+  date: [['low', 'Oldest first'], ['high', 'Newest first']],
+}
+const kindOf = (s) => (s.date ? 'date' : s.text ? 'text' : 'number')
 
 const EMPTY = {
   name: '', name_change: null, rank: '', industry_level: '', bgb_cp: '', total_cp: '', notes: '',
@@ -123,7 +165,8 @@ export default function Members() {
   const [rows, setRows] = useState(null)
   const [error, setError] = useState(null)
   const [query, setQuery] = useState('')
-  const [sort, setSort] = useState('bgb')
+  const [sort, setSort] = useState('arena')
+  const [high, setHigh] = useState(true)
   const [open, setOpen] = useState(null)
   const [form, setForm] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -151,28 +194,24 @@ export default function Members() {
         return old ? { p, was: old.name } : null
       })
       .filter(Boolean)
-    /* Each sort is a list of keys, applied in turn. By rank that means R5 first
-       and the unranked last, and within a rank the strongest first, which is the
-       order the game's own member list is read in. */
-    const keys = {
-      bgb: (x) => [-(x.p.bgb_cp ?? -1)],
-      total: (x) => [-(x.p.total_cp ?? -1)],
-      rank: (x) => [-(x.p.rank ?? 0), -(x.p.bgb_cp ?? -1)],
-      name: () => [0],
-    }[sort]
-    matched.sort((a, b) => {
-      const left = keys(a)
-      const right = keys(b)
-      for (let i = 0; i < left.length; i += 1) {
-        if (left[i] !== right[i]) return left[i] - right[i]
-      }
-      return a.p.name.localeCompare(b.p.name)
-    })
+    /* Null always sorts last; ties go to the sort's `then` (BGB CP, strongest
+       first), then to the name. */
+    const cmp = (s, dir) => (a, b) => {
+      const x = s.get(a.p)
+      const y = s.get(b.p)
+      if (x == null || y == null) return x == null ? (y == null ? 0 : 1) : -1
+      const d = s.text || s.date ? String(x).localeCompare(String(y)) : x - y
+      return dir === 'high' ? -d : d
+    }
+    const s = SORTS[sort]
+    const first = cmp(s, high ? 'high' : 'low')
+    const tie = s.then ? cmp(SORTS[s.then], 'high') : () => 0
+    matched.sort((a, b) => first(a, b) || tie(a, b) || a.p.name.localeCompare(b.p.name))
     return {
       current: matched.filter((x) => x.p.active),
       left: matched.filter((x) => !x.p.active),
     }
-  }, [rows, query, sort])
+  }, [rows, query, sort, high])
 
   const replace = (saved) => setRows((rs) => rs.map((r) => (r.id === saved.id ? saved : r)))
 
@@ -313,23 +352,27 @@ export default function Members() {
       <ListRow
         id={p.id}
         enabled={p.active}
-        title={p.name}
+        title={<><FactionIcon faction={p.faction} />{p.name}</>}
         where={[p.rank && `R${p.rank}`, p.industry_level && `Lv ${p.industry_level}`, p.hive_outermost && 'outer', p.hive_group, was && `was ${was}`]
           .filter(Boolean).join(' · ')}
-        when={`BGB ${short(p.bgb_cp)}`}
+        when={SORTS[sort].tag && sort !== 'total' ? `${SORTS[sort].tag} ${short(SORTS[sort].get(p))}` : `BGB ${short(p.bgb_cp)}`}
         whenNote={p.total_cp != null ? `total ${short(p.total_cp)}` : null}
         open={open === p.id}
         onToggle={() => setOpen(open === p.id ? null : p.id)}
       >
         <dl className="when">
           <dt>BGB CP</dt>
-          <dd>{full(p.bgb_cp)}</dd>
+          <dd>{full(p.bgb_cp)}<On d={p.read_on?.bgb_cp} /></dd>
           <dt>Total CP</dt>
-          <dd>{full(p.total_cp)}</dd>
+          <dd>{full(p.total_cp)}<On d={p.read_on?.total_cp} /></dd>
+          <dt>Arena CP</dt>
+          <dd>{full(p.arena_cp)}<On d={p.read_on?.arena_cp} /></dd>
+          <dt>Faction</dt>
+          <dd>{p.faction ? <><FactionIcon faction={p.faction} />{p.faction}<On d={p.read_on?.faction} /></> : <span className="muted">not read</span>}</dd>
           <dt>Rank</dt>
-          <dd>{p.rank ? `R${p.rank}` : <span className="muted">not set</span>}</dd>
+          <dd>{p.rank ? <>R{p.rank}<On d={p.read_on?.rank} /></> : <span className="muted">not set</span>}</dd>
           <dt>Industry level</dt>
-          <dd>{p.industry_level ?? '—'}</dd>
+          <dd>{p.industry_level ?? '—'}<On d={p.industry_level != null && p.read_on?.industry_level} /></dd>
           {p.cp_read_on && (
             <>
               {CP_PARTS.map(([field, label]) => (
@@ -340,13 +383,12 @@ export default function Members() {
                     {p.total_cp > 0 && p[field] != null && (
                       <span className="muted"> · {Math.round((100 * p[field]) / p.total_cp)}%</span>
                     )}
+                    <On d={p.cp_read_on} />
                   </dd>
                 </Fragment>
               ))}
               <dt>Peak CP</dt>
-              <dd>{full(p.peak_cp)}</dd>
-              <dt>CP read</dt>
-              <dd>{fmtDay(p.cp_read_on)}</dd>
+              <dd>{full(p.peak_cp)}<On d={p.cp_read_on} /></dd>
             </>
           )}
           {(p.hive_outermost || p.hive_group) && (
@@ -444,17 +486,21 @@ export default function Members() {
           placeholder="Search names (old ones too) or game UID"
           aria-label="Search members"
         />
-        <div className="row">
-          {SORTS.map(([value, label]) => (
-            <button
-              type="button"
-              key={value}
-              className={sort === value ? 'chip on' : 'chip'}
-              onClick={() => setSort(value)}
-            >
-              {label}
-            </button>
-          ))}
+        <div className="row members-sort">
+          <select
+            value={sort}
+            onChange={(e) => { setSort(e.target.value); setHigh(startsHigh(SORTS[e.target.value])) }}
+            aria-label="Sort by"
+          >
+            {SORT_GROUPS.map(([group, list]) => (
+              <optgroup key={group} label={group}>
+                {list.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+              </optgroup>
+            ))}
+          </select>
+          <select value={high ? 'high' : 'low'} onChange={(e) => setHigh(e.target.value === 'high')} aria-label="Order">
+            {ORDERS[kindOf(SORTS[sort])].map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
         </div>
       </div>
 

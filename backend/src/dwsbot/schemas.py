@@ -325,6 +325,9 @@ class PlayerOut(ORMModel):
     mod_vehicle_cp: int | None = None
     pet_agent_cp: int | None = None
     armor_cp: int | None = None
+    arena_cp: int | None = None
+    faction: str | None = None
+    read_on: dict[str, date] = Field(default_factory=dict)
     peak_cp: int | None = None
     cp_read_on: date | None = None
     hive_outermost: bool = False

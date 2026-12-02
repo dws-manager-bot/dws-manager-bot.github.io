@@ -80,6 +80,7 @@ async def create_player(payload: PlayerCreate, session: DbSession, user: AdminUs
     await _refuse_taken(session, payload.name)
     today = _today()
     player = Player(**payload.model_dump())
+    player.mark_read([f for f, v in payload.model_dump().items() if v is not None], today)
     player.names.append(PlayerName(name=payload.name, first_seen=today, last_seen=today))
     session.add(player)
     await session.flush()
@@ -146,6 +147,7 @@ async def update_player(
 
     for field, value in changed.items():
         setattr(player, field, value)
+    player.mark_read(changed, _today())
 
     detail["name"] = player.name
     if changed:
@@ -223,6 +225,8 @@ async def apply_import(payload: ImportApplyIn, session: DbSession, user: AdminUs
         player = by_id[change.player_id]
         for field, (_, after) in change.fields.items():
             setattr(player, field, after)
+        # The sheet's as-of day: when the numbers were read, not when uploaded.
+        player.mark_read(change.fields, payload.as_of)
         if change.was:                       # the name on the sheet is new to us
             player.name = change.name
             known = {n.name: n for n in player.names}
@@ -242,6 +246,8 @@ async def apply_import(payload: ImportApplyIn, session: DbSession, user: AdminUs
         apply_to(change, returning=True)
     for change in plan.added:
         player = Player(name=change.name, **{f: after for f, (_, after) in change.fields.items()})
+        player.mark_read([f for f, (_, after) in change.fields.items() if after is not None],
+                         payload.as_of)
         player.names.append(PlayerName(name=change.name, first_seen=payload.as_of,
                                        last_seen=payload.as_of))
         session.add(player)
