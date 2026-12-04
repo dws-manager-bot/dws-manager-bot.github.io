@@ -272,12 +272,21 @@ async def _quietly(call: Awaitable[object], what: str, code: str) -> object:
         return None
 
 
+# Posting is one at a time: start-up and the end of a run both catch up, and
+# without this they each found the same unposted codes and posted them twice.
+_posting = asyncio.Lock()
+
+
 async def _announce(session: AsyncSession, code: GiftCode, post: Announce) -> None:
-    message_id = await _quietly(post(code), "post", code.code)
-    if message_id is not None:
-        code.announced_at = datetime.now(UTC)
-        code.announce_message_id = message_id
-        await session.commit()
+    async with _posting:
+        await session.refresh(code, ["announced_at"])
+        if code.announced_at is not None:
+            return                          # posted meanwhile by the other caller
+        message_id = await _quietly(post(code), "post", code.code)
+        if message_id is not None:
+            code.announced_at = datetime.now(UTC)
+            code.announce_message_id = message_id
+            await session.commit()
 
 
 async def announce_backlog(maker: async_sessionmaker[AsyncSession], post: Announce) -> int:

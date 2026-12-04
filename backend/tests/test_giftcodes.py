@@ -733,3 +733,25 @@ async def test_codes_that_worked_before_posting_existed_are_caught_up_on(db):
     assert await announce_backlog(db, channel.post) == 0       # once only
     # Only a code that really redeemed for someone; "already had it" proves less.
     assert channel.posted == ["FROST2"]
+
+
+async def test_two_catch_ups_at_once_still_post_each_code_once(db):
+    """Start-up and the first run's end both catch up; it posted everything twice."""
+    import asyncio
+
+    from dwsbot.giftcodes import announce_backlog
+
+    account = await add_user(db, 10)
+    code = await add_code(db, "FROST2")
+    async with db() as s:
+        s.add(GiftCodeRedemption(code_id=code, account_id=account, state="redeemed", attempts=1))
+        await s.commit()
+    posted = []
+
+    async def slow_post(c):
+        await asyncio.sleep(0.01)          # the Discord round trip
+        posted.append(c.code)
+        return 7000 + len(posted)
+
+    await asyncio.gather(announce_backlog(db, slow_post), announce_backlog(db, slow_post))
+    assert posted == ["FROST2"]
