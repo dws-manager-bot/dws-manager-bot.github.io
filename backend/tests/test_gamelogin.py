@@ -20,8 +20,16 @@ from sqlalchemy.ext.compiler import compiles
 
 from dwsbot import gamelogin
 from dwsbot.db import Base
-from dwsbot.gamelogin import Account, AccountTaken, LoginError, link_account
-from dwsbot.models import AppUser, AuditLog
+from dwsbot.gamelogin import (
+    Account,
+    AccountTaken,
+    LoginError,
+    TooMany,
+    accounts_of,
+    link_account,
+    remove_account,
+)
+from dwsbot.models import AppUser, AuditLog, GameAccount
 
 
 @compiles(JSONB, "sqlite")
@@ -132,40 +140,82 @@ async def db():
 
 
 ME = Account(uid=UID, name="고추바사삭Goba")
+ALT = Account(uid="1477932001000999", name="Goba alt")
 
 
-async def test_a_scan_sets_up_the_account_and_turns_auto_redeem_on(db):
+async def test_a_scan_adds_the_game_account_with_auto_redeem_on(db):
     async with db() as s:
-        await link_account(s, discord_id=7, username="gnar_.", account=ME, token=TOKEN)
+        account, added = await link_account(s, discord_id=7, username="gnar_.", account=ME,
+                                            token=TOKEN)
+        assert added is True
     async with db() as s:
-        user = await s.scalar(select(AppUser))
-        assert (user.discord_id, user.game_uid, user.game_uuid, user.auto_redeem) == (
-            7, UID, TOKEN, True)
+        account = await s.scalar(select(GameAccount))
+        assert (account.game_uid, account.name, account.game_uuid, account.auto_redeem) == (
+            UID, "고추바사삭Goba", TOKEN, True)
+        assert (await s.get(AppUser, account.owner_id)).discord_id == 7
         audit = await s.scalar(select(AuditLog))
         assert audit.action == "giftcode.login"
         # The token is a credential: never in the history.
         assert TOKEN not in str(audit.detail)
 
 
-async def test_a_new_scan_replaces_an_expired_login(db):
-    from datetime import UTC, datetime
-    async with db() as s:
-        s.add(AppUser(discord_id=7, username="gnar_.", game_uid=UID, game_uuid="old",
-                      game_login_failed_at=datetime.now(UTC), auto_redeem=True))
-        await s.commit()
+async def test_scanning_another_game_account_adds_it_beside_the_first(db):
     async with db() as s:
         await link_account(s, discord_id=7, username="gnar_.", account=ME, token=TOKEN)
     async with db() as s:
-        user = await s.scalar(select(AppUser))
-        assert (user.game_uuid, user.game_login_failed_at) == (TOKEN, None)
+        _, added = await link_account(s, discord_id=7, username="gnar_.", account=ALT,
+                                      token="alt-token-0000-1111-2222")
+        assert added is True
+    async with db() as s:
+        assert [a.game_uid for a in await accounts_of(s, 7)] == [UID, ALT.uid]
+
+
+async def test_scanning_the_same_account_again_renews_its_login(db):
+    from datetime import UTC, datetime
+    async with db() as s:
+        await link_account(s, discord_id=7, username="gnar_.", account=ME, token="old-token-000000")
+    async with db() as s:
+        account = await s.scalar(select(GameAccount))
+        account.login_failed_at = datetime.now(UTC)
+        account.auto_redeem = False
+        await s.commit()
+    async with db() as s:
+        _, added = await link_account(s, discord_id=7, username="gnar_.", account=ME, token=TOKEN)
+        assert added is False
+    async with db() as s:
+        account = await s.scalar(select(GameAccount))
+        assert (account.game_uuid, account.login_failed_at, account.auto_redeem) == (
+            TOKEN, None, True)
+        assert len(await accounts_of(s, 7)) == 1
 
 
 async def test_one_game_account_belongs_to_one_discord_account(db):
     async with db() as s:
-        s.add(AppUser(discord_id=8, username="someone", game_uid=UID))
-        await s.commit()
+        await link_account(s, discord_id=8, username="someone", account=ME, token=TOKEN)
     async with db() as s:
         with pytest.raises(AccountTaken):
             await link_account(s, discord_id=7, username="gnar_.", account=ME, token=TOKEN)
     async with db() as s:
-        assert await s.scalar(select(AppUser).where(AppUser.discord_id == 7)) is None
+        assert await accounts_of(s, 7) == []
+
+
+async def test_there_is_a_ceiling_on_accounts_per_person(db):
+    async with db() as s:
+        for n in range(gamelogin.MAX_ACCOUNTS):
+            await link_account(s, discord_id=7, username="gnar_.",
+                               account=Account(uid=f"10000000000000{n:02d}", name=f"alt {n}"),
+                               token=TOKEN)
+    async with db() as s:
+        with pytest.raises(TooMany):
+            await link_account(s, discord_id=7, username="gnar_.", account=ME, token=TOKEN)
+
+
+async def test_people_remove_only_their_own_accounts(db):
+    async with db() as s:
+        await link_account(s, discord_id=7, username="gnar_.", account=ME, token=TOKEN)
+        await link_account(s, discord_id=8, username="someone", account=ALT, token=TOKEN)
+    async with db() as s:
+        assert await remove_account(s, discord_id=7, game_uid=ALT.uid) is None
+        assert await remove_account(s, discord_id=7, game_uid=UID) == "고추바사삭Goba"
+    async with db() as s:
+        assert [a.game_uid for a in await s.scalars(select(GameAccount))] == [ALT.uid]

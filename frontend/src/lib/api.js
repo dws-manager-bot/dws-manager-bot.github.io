@@ -235,14 +235,15 @@ export const api = {
     request(`/players/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   deletePlayer: (id) => request(`/players/${id}`, { method: 'DELETE' }),
 
-  /* Gift codes for the game's redeem page, and who wants them redeemed. */
+  /* Gift codes for the game's redeem page, and the game accounts they are redeemed for. */
   listGiftCodes: () => request('/giftcodes'),
   createGiftCode: (data) => request('/giftcodes', { method: 'POST', body: JSON.stringify(data) }),
   deleteGiftCode: (id) => request(`/giftcodes/${id}`, { method: 'DELETE' }),
   listGiftAccounts: () => request('/giftcodes/accounts'),
-  // PATCH: only the fields sent change. The login token goes up and never comes back.
+  // PATCH { auto_redeem }: pause or resume. Logins come only from /giftcode login.
   updateGiftAccount: (id, data) =>
     request(`/giftcodes/accounts/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  deleteGiftAccount: (id) => request(`/giftcodes/accounts/${id}`, { method: 'DELETE' }),
   giftRun: () => request('/giftcodes/run'),
   startGiftRun: () => request('/giftcodes/run', { method: 'POST' }),
 }

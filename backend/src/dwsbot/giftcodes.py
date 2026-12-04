@@ -27,9 +27,10 @@ from datetime import UTC, datetime
 import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import selectinload
 
 from .db import get_sessionmaker
-from .models import AppUser, GiftCode, GiftCodeRedemption, GiftCodeStatus, RedemptionState
+from .models import GameAccount, GiftCode, GiftCodeRedemption, GiftCodeStatus, RedemptionState
 
 log = logging.getLogger(__name__)
 
@@ -86,8 +87,8 @@ def interpret(body: object) -> tuple[Outcome, str]:
 
 
 Caller = Callable[[str, str, str], Awaitable[tuple[Outcome, str]]]
-# Told about an account whose login the site has just stopped accepting.
-LoginLost = Callable[[AppUser], Awaitable[None]]
+# Told about a game account whose login the site has just stopped accepting.
+LoginLost = Callable[[GameAccount], Awaitable[None]]
 
 
 def http_caller(client: httpx.AsyncClient) -> Caller:
@@ -107,16 +108,13 @@ def http_caller(client: httpx.AsyncClient) -> Caller:
     return call
 
 
-async def eligible_users(session: AsyncSession) -> list[AppUser]:
-    """Everyone who asked for their codes to be redeemed and can be."""
+async def eligible_accounts(session: AsyncSession) -> list[GameAccount]:
+    """Every game account that wants its codes redeemed and can be."""
     stmt = (
-        select(AppUser)
-        .where(
-            AppUser.auto_redeem.is_(True),
-            AppUser.game_uid.is_not(None),
-            AppUser.game_uuid.is_not(None),
-        )
-        .order_by(AppUser.id)
+        select(GameAccount)
+        .options(selectinload(GameAccount.owner))
+        .where(GameAccount.auto_redeem.is_(True), GameAccount.game_uuid.is_not(None))
+        .order_by(GameAccount.id)
     )
     return list(await session.scalars(stmt))
 
@@ -154,42 +152,45 @@ async def run(
                 .order_by(GiftCode.id.desc())
             )
         )
-        users = await eligible_users(session)
+        accounts = await eligible_accounts(session)
         refused: set[int] = set()
         called = False
 
         for code in codes:
             rows = {
-                r.user_id: r
+                r.account_id: r
                 for r in await session.scalars(
                     select(GiftCodeRedemption).where(GiftCodeRedemption.code_id == code.id)
                 )
             }
-            for user in users:
-                row = rows.get(user.id)
-                if user.id in refused or not is_owed(row):
+            for account in accounts:
+                row = rows.get(account.id)
+                if account.id in refused or not is_owed(row):
                     continue
                 if called:
                     await sleep(cooldown)
                 called = True
 
-                outcome, message = await caller(user.game_uid, user.game_uuid, code.code)
+                outcome, message = await caller(account.game_uid, account.game_uuid, code.code)
                 if outcome is Outcome.COOLDOWN:
                     await sleep(cooldown * 2)
-                    outcome, message = await caller(user.game_uid, user.game_uuid, code.code)
+                    outcome, message = await caller(
+                        account.game_uid, account.game_uuid, code.code
+                    )
 
                 now = datetime.now(UTC)
                 if outcome is Outcome.LOGIN:
-                    newly = user.game_login_failed_at is None
-                    user.game_login_failed_at = now
-                    refused.add(user.id)
+                    newly = account.login_failed_at is None
+                    account.login_failed_at = now
+                    refused.add(account.id)
                     summary["login_refused"] += 1
                     await session.commit()
                     if newly and on_login_lost is not None:
                         try:
-                            await on_login_lost(user)
+                            await on_login_lost(account)
                         except Exception:
-                            log.exception("could not tell account %s its login ran out", user.id)
+                            log.exception("could not tell game account %s its login ran out",
+                                          account.id)
                     continue
                 if outcome is Outcome.COOLDOWN:
                     # Still rate-limited: not the code's fault, so no attempt is spent.
@@ -197,14 +198,14 @@ async def run(
                     continue
 
                 if row is None:
-                    row = GiftCodeRedemption(code_id=code.id, user_id=user.id, attempts=0)
+                    row = GiftCodeRedemption(code_id=code.id, account_id=account.id, attempts=0)
                     session.add(row)
-                    rows[user.id] = row
+                    rows[account.id] = row
                 row.state = _STATE[outcome].value
                 row.attempts += 1
                 row.response = message or None
                 row.last_attempt_at = now
-                user.game_login_failed_at = None     # the token worked
+                account.login_failed_at = None     # the token worked
                 summary[outcome.value] += 1
 
                 if outcome in (Outcome.EXPIRED, Outcome.EXHAUSTED):

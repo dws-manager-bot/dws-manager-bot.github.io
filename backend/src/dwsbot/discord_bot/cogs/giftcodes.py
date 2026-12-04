@@ -1,8 +1,10 @@
 """Gift codes: logging in by QR, reading the code channels, and the expiry notice.
 
 `/giftcode login` shows a QR that only the person who asked can see; scanning
-it with the game logs their account in, and from then on every code is
-redeemed for them. Codes come from the followed channels in GIFT_CODE_CHANNEL_IDS,
+it with the game adds that game account (or renews its login), and from then on
+every code is redeemed for it. One Discord account may hold several game
+accounts, a main and its alts; `/giftcode accounts` lists them and
+`/giftcode remove` drops one. Codes come from the followed channels in GIFT_CODE_CHANNEL_IDS,
 as Discord pushes each post to the bot, with a short catch-up after any
 reconnect for posts made while it was away. Whatever is still owed is retried
 every few hours, which is also when an expired login is found and its owner is
@@ -26,9 +28,9 @@ from discord.ext import commands, tasks
 from ... import gamelogin, giftcodes
 from ...config import get_settings
 from ...db import SessionLocal, get_sessionmaker
-from ...gamelogin import AccountTaken, LoginError
+from ...gamelogin import AccountTaken, LoginError, TooMany
 from ...giftwatch import CATCH_UP_MESSAGES, extract_codes, ingest, is_recent
-from ...models import AppUser
+from ...models import GameAccount
 
 log = logging.getLogger(__name__)
 
@@ -92,8 +94,8 @@ class GiftCodes(commands.Cog):
             ))
             message = await interaction.followup.send(
                 content=(
-                    "**Scan this QR with Dark War Survival** to log your account in "
-                    "for gift codes.\n"
+                    "**Scan this QR with Dark War Survival** to add that game account "
+                    "for gift codes (or renew its login).\n"
                     "Scanning on this phone? Tap **Log in on this phone** instead: "
                     "it opens the game.\n"
                     f"It works until <t:{until}:t> (<t:{until}:R>). Only you can see this message."
@@ -122,22 +124,78 @@ class GiftCodes(commands.Cog):
 
         try:
             async with SessionLocal() as session:
-                await link_and_log(session, interaction.user, account, token)
+                _, added = await gamelogin.link_account(
+                    session, discord_id=interaction.user.id, username=interaction.user.name,
+                    account=account, token=token,
+                )
         except AccountTaken as exc:
             await self._replace(
                 message,
                 f"**{account.name}** is already set up under another Discord account "
-                f"({exc.holder}). Ask an admin to clear it on the Gift codes page first.",
+                f"({exc.holder}). They can drop it with `/giftcode remove`, or an admin can "
+                "on the Gift codes page.",
+            )
+            return
+        except TooMany:
+            await self._replace(
+                message,
+                f"You already have {gamelogin.MAX_ACCOUNTS} game accounts. "
+                "Drop one with `/giftcode remove` first.",
             )
             return
 
+        log.info("gift-code login for discord %s (%s)", interaction.user.id,
+                 "added" if added else "renewed")
         giftcodes.request_run()
+        head = "Added" if added else "Logged in again as"
         await self._replace(
             message,
-            f"✅ Logged in as **{account.name}** (`{account.uid}`). Auto-redeem is on: "
+            f"✅ {head} **{account.name}** (`{account.uid}`). Auto-redeem is on for it: "
             "I'm redeeming the live codes now, and every new one as it's posted. "
-            "If the game ever stops accepting this login, I'll DM you to scan again.",
+            "If the game ever stops accepting this login, I'll DM you to scan again.\n"
+            "Another account? Run `/giftcode login` again and scan with that one.",
         )
+
+    @group.command(name="accounts", description="Your game accounts that get gift codes")
+    async def accounts(self, interaction: discord.Interaction) -> None:
+        async with SessionLocal() as session:
+            mine = await gamelogin.accounts_of(session, interaction.user.id)
+        if not mine:
+            await interaction.response.send_message(
+                "You have no game accounts set up. Run `/giftcode login` to add one.",
+                ephemeral=True,
+            )
+            return
+        lines = [account_line(a) for a in mine]
+        await interaction.response.send_message(
+            "**Your game accounts**\n" + "\n".join(lines), ephemeral=True
+        )
+
+    @group.command(name="remove", description="Stop redeeming gift codes for one of your accounts")
+    @app_commands.describe(account="The game account to drop")
+    async def remove(self, interaction: discord.Interaction, account: str) -> None:
+        async with SessionLocal() as session:
+            label = await gamelogin.remove_account(
+                session, discord_id=interaction.user.id, game_uid=account
+            )
+        text = (
+            f"Removed **{label}**. Its login is deleted and no more codes will be redeemed for it."
+            if label else "That isn't one of your game accounts. `/giftcode accounts` lists them."
+        )
+        await interaction.response.send_message(text, ephemeral=True)
+
+    @remove.autocomplete("account")
+    async def _yours(
+        self, interaction: discord.Interaction, current: str
+    ) -> list[app_commands.Choice[str]]:
+        async with SessionLocal() as session:
+            mine = await gamelogin.accounts_of(session, interaction.user.id)
+        typed = current.lower()
+        return [
+            app_commands.Choice(name=f"{a.label} ({a.game_uid})"[:100], value=a.game_uid)
+            for a in mine
+            if typed in a.label.lower() or typed in a.game_uid
+        ][:25]
 
     @staticmethod
     async def _replace(message: discord.WebhookMessage, text: str) -> None:
@@ -202,20 +260,28 @@ class GiftCodes(commands.Cog):
 
     # ----------------------------------------------------------------- expiry
 
-    async def tell_login_lost(self, user: AppUser) -> None:
-        person = self.bot.get_user(user.discord_id) or await self.bot.fetch_user(user.discord_id)
+    async def tell_login_lost(self, account: GameAccount) -> None:
+        discord_id = account.owner.discord_id
+        person = self.bot.get_user(discord_id) or await self.bot.fetch_user(discord_id)
         await person.send(
-            f"Your Dark War gift-code login has run out, so I can't redeem codes for "
-            f"`{user.game_uid}` any more. Run `/giftcode login` in the PoU server and scan the "
-            "new QR, and I'll pick up every code you missed."
+            f"The gift-code login for **{account.label}** (`{account.game_uid}`) has run out, "
+            "so I can't redeem codes for it any more. Run `/giftcode login` in the PoU server "
+            "and scan the new QR with that account, and I'll pick up every code it missed."
         )
 
 
-async def link_and_log(session, who: discord.abc.User, account, token: str) -> None:
-    await gamelogin.link_account(
-        session, discord_id=who.id, username=who.name, account=account, token=token
-    )
-    log.info("gift-code login linked for discord %s", who.id)
+def account_line(account: GameAccount) -> str:
+    """One line of /giftcode accounts: who, and whether its login still works."""
+    if account.login_failed_at is not None:
+        when = int(account.login_failed_at.timestamp())
+        state = f"⚠️ login ran out <t:{when}:R> — scan again with `/giftcode login`"
+    elif not account.game_uuid:
+        state = "no login — scan with `/giftcode login`"
+    elif not account.auto_redeem:
+        state = "paused"
+    else:
+        state = "✅ redeeming"
+    return f"• **{account.label}** (`{account.game_uid}`) — {state}"
 
 
 async def setup(bot: commands.Bot) -> None:

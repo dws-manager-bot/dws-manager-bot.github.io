@@ -22,7 +22,7 @@ from dwsbot.api.deps import current_user, get_session, require_admin
 from dwsbot.api.routers import giftcodes as router
 from dwsbot.db import Base
 from dwsbot.giftcodes import MAX_ATTEMPTS, Outcome, interpret, run
-from dwsbot.models import AppUser, AuditLog, GiftCode, GiftCodeRedemption
+from dwsbot.models import AppUser, AuditLog, GameAccount, GiftCode, GiftCodeRedemption
 from dwsbot.schemas import MeOut
 
 
@@ -75,12 +75,24 @@ async def db():
 
 
 async def add_user(db, discord_id, uid=UID_A, *, token=TOKEN, auto=True, name="Goba"):
+    """A Discord account, and a game account it owns unless `uid` is None.
+
+    Returns the game account's id.
+    """
     async with db() as s:
-        u = AppUser(discord_id=discord_id, username=name, game_uid=uid, game_uuid=token,
-                    auto_redeem=auto)
-        s.add(u)
+        owner = await s.scalar(select(AppUser).where(AppUser.discord_id == discord_id))
+        if owner is None:
+            owner = AppUser(discord_id=discord_id, username=name)
+            s.add(owner)
+            await s.flush()
+        if uid is None:
+            await s.commit()
+            return None
+        a = GameAccount(owner_id=owner.id, game_uid=uid, name=name, game_uuid=token,
+                        auto_redeem=auto)
+        s.add(a)
         await s.commit()
-        return u.id
+        return a.id
 
 
 async def add_code(db, code, **extra):
@@ -214,21 +226,20 @@ async def test_a_refused_login_stops_that_account_only(db):
     assert summary == {"login_refused": 1, "ok": 2}
     assert [uid for uid, _ in site.calls].count(UID_A) == 1     # not once per code
     async with db() as s:
-        assert (await s.get(AppUser, bad)).game_login_failed_at is not None
+        assert (await s.get(GameAccount, bad)).login_failed_at is not None
     assert all(r.state == "redeemed" for r in await rows(db))   # and no row for the refusal
 
 
 async def test_a_login_that_works_again_clears_the_warning(db):
-    user = await add_user(db, 10)
+    account = await add_user(db, 10)
     await add_code(db, "CODE1111")
     async with db() as s:
-        u = await s.get(AppUser, user)
-        u.game_login_failed_at = datetime.now(UTC)
+        (await s.get(GameAccount, account)).login_failed_at = datetime.now(UTC)
         await s.commit()
 
     await go(db, Site({"CODE1111": [(Outcome.OK, "ok")]}))
     async with db() as s:
-        assert (await s.get(AppUser, user)).game_login_failed_at is None
+        assert (await s.get(GameAccount, account)).login_failed_at is None
 
 
 async def test_rate_limiting_is_retried_once_and_costs_no_attempt(db):
@@ -359,7 +370,7 @@ async def test_the_list_says_who_is_done_and_who_is_still_owed(client_factory, d
     async with client_factory(ADMIN) as c:
         item = (await c.get("/giftcodes")).json()[0]
     assert (item["redeemed"], item["waiting"]) == (2, 1)
-    assert {r["username"] for r in item["results"]} == {"Goba", "Nyx"}
+    assert {r["name"] for r in item["results"]} == {"Goba", "Nyx"}
     assert "uuid" not in str(item)
 
 
@@ -370,80 +381,66 @@ async def test_a_closed_code_is_waiting_on_nobody(client_factory, db):
         assert (await c.get("/giftcodes")).json()[0]["waiting"] == 0
 
 
-async def test_setting_up_an_account_never_echoes_the_token(client_factory, db):
-    async with db() as s:
-        s.add(AppUser(discord_id=10, username="Goba"))
-        await s.commit()
-        uid = (await s.scalar(select(AppUser))).id
-
+async def test_the_accounts_list_never_carries_the_token(client_factory, db):
+    await add_user(db, 10)
     async with client_factory(ADMIN) as c:
-        r = await c.patch(f"/giftcodes/accounts/{uid}",
-                          json={"game_uid": UID_A, "game_uuid": TOKEN, "auto_redeem": True})
-        assert r.status_code == 200, r.text
-        body = r.json()
-        assert body["game_uid"] == UID_A
-        assert (body["has_login"], body["auto_redeem"]) == (True, True)
-        assert TOKEN not in r.text
-        assert TOKEN not in (await c.get("/giftcodes/accounts")).text
-    async with db() as s:
-        assert TOKEN not in str((await s.scalar(select(AuditLog))).detail)
+        r = await c.get("/giftcodes/accounts")
+    account = r.json()[0]
+    assert (account["game_uid"], account["name"], account["username"]) == (UID_A, "Goba", "Goba")
+    assert account["has_login"] is True and TOKEN not in r.text
+    # Ids travel as strings: a Discord id is past what a JavaScript number holds.
+    assert isinstance(account["discord_id"], str)
 
 
-async def test_the_game_id_travels_as_a_string(client_factory, db):
-    async with db() as s:
-        s.add(AppUser(discord_id=10, username="Goba", game_uid=UID_A))
-        await s.commit()
-    async with client_factory(ADMIN) as c:
-        account = (await c.get("/giftcodes/accounts")).json()[0]
-    assert account["game_uid"] == UID_A and isinstance(account["discord_id"], str)
-
-
-async def test_auto_redeem_needs_both_halves(client_factory, db):
-    async with db() as s:
-        s.add(AppUser(discord_id=10, username="Goba", game_uid=UID_A))
-        await s.commit()
-        uid = (await s.scalar(select(AppUser))).id
-    async with client_factory(ADMIN) as c:
-        r = await c.patch(f"/giftcodes/accounts/{uid}", json={"auto_redeem": True})
-        assert r.status_code == 409
-
-
-async def test_clearing_the_token_switches_auto_redeem_off(client_factory, db):
-    uid = await add_user(db, 10)
-    async with client_factory(ADMIN) as c:
-        r = await c.patch(f"/giftcodes/accounts/{uid}", json={"game_uuid": ""})
-        assert r.status_code == 200
-        assert (r.json()["has_login"], r.json()["auto_redeem"]) == (False, False)
-
-
-async def test_a_new_token_clears_the_refusal(client_factory, db):
-    uid = await add_user(db, 10)
-    async with db() as s:
-        u = await s.get(AppUser, uid)
-        u.game_login_failed_at = datetime.now(UTC)
-        await s.commit()
-    async with client_factory(ADMIN) as c:
-        before = (await c.get("/giftcodes/accounts")).json()[0]
-        assert before["login_failed_at"] is not None
-        after = (await c.patch(f"/giftcodes/accounts/{uid}",
-                               json={"game_uuid": "00000000-aaaa-4bbb-8ccc-000000000002"})).json()
-        assert after["login_failed_at"] is None
-
-
-async def test_two_accounts_cannot_claim_one_game_id(client_factory, db):
+async def test_one_person_can_have_several_game_accounts(client_factory, db):
     await add_user(db, 10, UID_A)
-    other = await add_user(db, 11, UID_B, name="Nyx")
+    await add_user(db, 10, UID_B, name="Goba alt")
+    await add_code(db, "BOTH1111")
+    site = Site({"BOTH1111": [(Outcome.OK, "ok")]})
+    assert await go(db, site) == {"ok": 2}
+    assert sorted(uid for uid, _ in site.calls) == [UID_A, UID_B]
     async with client_factory(ADMIN) as c:
-        r = await c.patch(f"/giftcodes/accounts/{other}", json={"game_uid": UID_A})
+        assert len((await c.get("/giftcodes/accounts")).json()) == 2
+
+
+async def test_an_admin_can_pause_and_resume_an_account(client_factory, db):
+    account = await add_user(db, 10)
+    async with client_factory(ADMIN) as c:
+        r = await c.patch(f"/giftcodes/accounts/{account}", json={"auto_redeem": False})
+        assert (r.status_code, r.json()["auto_redeem"]) == (200, False)
+        r = await c.patch(f"/giftcodes/accounts/{account}", json={"auto_redeem": True})
+        assert r.json()["auto_redeem"] is True
+    async with db() as s:
+        entry = await s.scalar(select(AuditLog).where(AuditLog.action == "giftcode.account"))
+        assert TOKEN not in str(entry.detail)
+
+
+async def test_an_account_without_a_login_cannot_be_resumed(client_factory, db):
+    account = await add_user(db, 10, token=None, auto=False)
+    async with client_factory(ADMIN) as c:
+        r = await c.patch(f"/giftcodes/accounts/{account}", json={"auto_redeem": True})
         assert r.status_code == 409
 
 
-@pytest.mark.parametrize("bad", ["abc", "12345", "1000000000000001x", "1" * 21])
-async def test_a_game_id_is_digits(client_factory, db, bad):
-    uid = await add_user(db, 10)
+async def test_a_login_cannot_be_typed_in_any_more(client_factory, db):
+    account = await add_user(db, 10, token=None, auto=False)
     async with client_factory(ADMIN) as c:
-        assert (await c.patch(f"/giftcodes/accounts/{uid}",
-                              json={"game_uid": bad})).status_code == 422
+        r = await c.patch(f"/giftcodes/accounts/{account}", json={"game_uuid": TOKEN})
+        assert r.status_code == 422
+    async with db() as s:
+        assert (await s.get(GameAccount, account)).game_uuid is None
+
+
+async def test_removing_an_account_takes_its_history_and_leaves_the_owner(client_factory, db):
+    account = await add_user(db, 10)
+    await add_code(db, "GONE1111")
+    await go(db, Site({"GONE1111": [(Outcome.OK, "ok")]}))
+    async with client_factory(ADMIN) as c:
+        assert (await c.delete(f"/giftcodes/accounts/{account}")).status_code == 204
+        assert (await c.delete(f"/giftcodes/accounts/{account}")).status_code == 404
+    assert await rows(db) == []
+    async with db() as s:
+        assert await s.scalar(select(AppUser)) is not None
 
 
 async def test_a_run_needs_someone_to_redeem_for_and_something_to_redeem(client_factory, db):
@@ -476,8 +473,8 @@ async def test_the_owner_hears_once_when_their_login_runs_out(db):
     await add_code(db, "BBB222")
     told = []
 
-    async def notify(user):
-        told.append(user.discord_id)
+    async def notify(account):
+        told.append(account.owner.discord_id)
 
     site = Site({"AAA111": [(Outcome.LOGIN, "system fail")],
                  "BBB222": [(Outcome.LOGIN, "system fail")]})

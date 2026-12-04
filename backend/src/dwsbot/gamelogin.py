@@ -26,10 +26,11 @@ from dataclasses import dataclass
 
 import httpx
 import segno
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
-from .models import AppUser, AuditLog
+from .models import AppUser, AuditLog, GameAccount
 
 STORE = "https://pay.darkwar-survival.com/"
 LOGIN_SECONDS = 300
@@ -45,7 +46,7 @@ class LoginError(Exception):
 
 
 class AccountTaken(Exception):
-    """That game account is already tied to someone else's Discord account."""
+    """That game account already belongs to someone else's Discord account."""
 
     def __init__(self, holder: str | None) -> None:
         super().__init__(holder or "another account")
@@ -126,28 +127,77 @@ def phone_link(frontend_url: str, token: str) -> str:
     return f"{frontend_url.rstrip('/')}/game-login/#{token}"
 
 
+MAX_ACCOUNTS = 10
+
+
+class TooMany(Exception):
+    """The Discord account already holds MAX_ACCOUNTS game accounts."""
+
+
 async def link_account(
     session: AsyncSession, *, discord_id: int, username: str | None, account: Account, token: str
-) -> AppUser:
-    """Tie a scanned login to the Discord account that asked for it, and start redeeming."""
-    holder = await session.scalar(
-        select(AppUser).where(AppUser.game_uid == account.uid, AppUser.discord_id != discord_id)
-    )
-    if holder is not None:
-        raise AccountTaken(holder.username)
+) -> tuple[GameAccount, bool]:
+    """Add the scanned game account to the Discord account that asked, or refresh its login.
 
-    user = await session.scalar(select(AppUser).where(AppUser.discord_id == discord_id))
-    if user is None:
-        user = AppUser(discord_id=discord_id, username=username)
-        session.add(user)
-    user.game_uid = account.uid
-    user.game_uuid = token
-    user.game_login_failed_at = None
-    user.auto_redeem = True
+    Returns the game account and whether it was new. One game account belongs
+    to one Discord account; one Discord account may hold several game accounts.
+    """
+    existing = await session.scalar(
+        select(GameAccount)
+        .options(selectinload(GameAccount.owner))
+        .where(GameAccount.game_uid == account.uid)
+    )
+    if existing is not None and existing.owner.discord_id != discord_id:
+        raise AccountTaken(existing.owner.username)
+
+    owner = await session.scalar(select(AppUser).where(AppUser.discord_id == discord_id))
+    if owner is None:
+        owner = AppUser(discord_id=discord_id, username=username)
+        session.add(owner)
+        await session.flush()
+
+    added = existing is None
+    if added:
+        held = await session.scalar(
+            select(func.count()).select_from(GameAccount).where(GameAccount.owner_id == owner.id)
+        )
+        if held >= MAX_ACCOUNTS:
+            raise TooMany()
+        existing = GameAccount(owner_id=owner.id, game_uid=account.uid)
+        session.add(existing)
+    existing.name = account.name or existing.name
+    existing.game_uuid = token
+    existing.login_failed_at = None
+    existing.auto_redeem = True
     # The game id and name only: the token is a credential and stays out of the history.
     session.add(AuditLog(
         actor_discord_id=discord_id, actor_name=username, action="giftcode.login",
-        entity="giftcode", detail={"game_uid": account.uid, "name": account.name},
+        entity="game_account", entity_id=account.uid,
+        detail={"game_uid": account.uid, "name": account.name, "added": added},
     ))
     await session.commit()
-    return user
+    return existing, added
+
+
+async def accounts_of(session: AsyncSession, discord_id: int) -> list[GameAccount]:
+    return list(await session.scalars(
+        select(GameAccount)
+        .join(AppUser, AppUser.id == GameAccount.owner_id)
+        .where(AppUser.discord_id == discord_id)
+        .order_by(GameAccount.id)
+    ))
+
+
+async def remove_account(session: AsyncSession, *, discord_id: int, game_uid: str) -> str | None:
+    """Drop one of the caller's game accounts. Returns its label, or None if not theirs."""
+    for account in await accounts_of(session, discord_id):
+        if account.game_uid == game_uid:
+            label = account.label
+            await session.delete(account)
+            session.add(AuditLog(
+                actor_discord_id=discord_id, action="giftcode.remove", entity="game_account",
+                entity_id=game_uid, detail={"game_uid": game_uid, "name": account.name},
+            ))
+            await session.commit()
+            return label
+    return None

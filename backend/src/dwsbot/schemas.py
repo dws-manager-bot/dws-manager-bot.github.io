@@ -1,7 +1,6 @@
 """Pydantic request/response models for the backoffice API."""
 from __future__ import annotations
 
-import re
 import uuid
 from datetime import UTC, date, datetime
 from typing import Annotated, Literal
@@ -998,8 +997,10 @@ class GiftCodeCreate(BaseModel):
 
 
 class RedemptionOut(BaseModel):
-    user_id: int
-    username: str | None = None
+    account_id: int
+    # The game account's in-game name (or id), and the Discord account that owns it.
+    name: str | None = None
+    owner: str | None = None
     state: str
     attempts: int
     response: str | None = None
@@ -1024,44 +1025,22 @@ class GiftCodeOut(ORMModel):
 
 
 class GiftAccountOut(BaseModel):
-    """Never carries the login token, only whether there is one."""
+    """A game account and its owner. Never carries the login token, only whether there is one."""
 
     id: int
     discord_id: Snowflake
     username: str | None = None
-    game_uid: str | None = None
+    game_uid: str
+    name: str | None = None
     auto_redeem: bool
     has_login: bool
     login_failed_at: datetime | None = None
 
 
 class GiftAccountUpdate(BaseModel):
-    """A partial edit. A blank id or token clears it."""
+    """Pause or resume one game account. Logins come only from /giftcode login."""
 
-    game_uid: str | None = None
-    game_uuid: str | None = None
-    auto_redeem: bool | None = None
-
-    @field_validator("game_uid", "game_uuid", mode="before")
-    @classmethod
-    def _blank_clears(cls, v):
-        if isinstance(v, str):
-            return v.strip() or None
-        return v
-
-    @field_validator("game_uid")
-    @classmethod
-    def _id_is_digits(cls, v):
-        if v is not None and not re.fullmatch(r"\d{10,20}", v):
-            raise ValueError("A game id is 10 to 20 digits")
-        return v
-
-    @field_validator("game_uuid")
-    @classmethod
-    def _token_shape(cls, v):
-        if v is not None and not re.fullmatch(r"[0-9A-Za-z-]{16,64}", v):
-            raise ValueError("That does not look like a login token")
-        return v
+    auto_redeem: bool
 
 
 class GiftRunOut(BaseModel):

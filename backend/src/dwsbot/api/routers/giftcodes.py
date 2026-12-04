@@ -1,7 +1,8 @@
-"""Gift codes: the list, who wants theirs redeemed, and the run itself.
+"""Gift codes: the list, the game accounts they are redeemed for, and the run itself.
 
-Admins only. The login token an account redeems with is accepted here and never
-sent back: the accounts list says only whether one is set.
+Admins only. Game accounts are added by their owners scanning /giftcode login;
+here an admin can pause, resume or drop one. The login token is never sent
+back: the list says only whether there is one.
 """
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
 from ... import giftcodes
-from ...models import AppUser, GiftCode, GiftCodeStatus
+from ...models import GameAccount, GiftCode, GiftCodeStatus
 from ...schemas import (
     GiftAccountOut,
     GiftAccountUpdate,
@@ -24,15 +25,16 @@ from ..deps import AdminUser, DbSession, write_audit
 router = APIRouter(prefix="/giftcodes", tags=["gift codes"])
 
 
-def _account_out(user: AppUser) -> GiftAccountOut:
+def _account_out(account: GameAccount) -> GiftAccountOut:
     return GiftAccountOut(
-        id=user.id,
-        discord_id=user.discord_id,
-        username=user.username,
-        game_uid=user.game_uid,
-        auto_redeem=user.auto_redeem,
-        has_login=bool(user.game_uuid),
-        login_failed_at=user.game_login_failed_at,
+        id=account.id,
+        discord_id=account.owner.discord_id,
+        username=account.owner.username,
+        game_uid=account.game_uid,
+        name=account.name,
+        auto_redeem=account.auto_redeem,
+        has_login=bool(account.game_uuid),
+        login_failed_at=account.login_failed_at,
     )
 
 
@@ -49,58 +51,57 @@ def _run_out() -> GiftRunOut:
 
 # ------------------------------------------------------------------ accounts
 
-@router.get("/accounts", response_model=list[GiftAccountOut],
-            summary="Everyone who has signed in, with their game id and auto-redeem setting")
-async def list_accounts(session: DbSession, _: AdminUser):
-    users = await session.scalars(select(AppUser).order_by(AppUser.username, AppUser.id))
-    return [_account_out(u) for u in users]
-
-
-@router.patch("/accounts/{user_id}", response_model=GiftAccountOut)
-async def update_account(
-    user_id: int, payload: GiftAccountUpdate, session: DbSession, user: AdminUser
-):
-    account = await session.get(AppUser, user_id)
+async def _account(session, account_id: int) -> GameAccount:
+    account = await session.scalar(
+        select(GameAccount).options(selectinload(GameAccount.owner))
+        .where(GameAccount.id == account_id)
+    )
     if account is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such account")
-    data = payload.model_dump(exclude_unset=True)
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such game account")
+    return account
 
-    if data.get("game_uid"):
-        taken = await session.scalar(
-            select(AppUser.id).where(
-                AppUser.game_uid == data["game_uid"], AppUser.id != account.id
-            )
+
+@router.get("/accounts", response_model=list[GiftAccountOut],
+            summary="Every game account set up by /giftcode login, with its owner")
+async def list_accounts(session: DbSession, _: AdminUser):
+    accounts = await session.scalars(
+        select(GameAccount).options(selectinload(GameAccount.owner)).order_by(GameAccount.id)
+    )
+    return [_account_out(a) for a in accounts]
+
+
+@router.patch("/accounts/{account_id}", response_model=GiftAccountOut,
+              summary="Pause or resume redeeming for one game account")
+async def update_account(
+    account_id: int, payload: GiftAccountUpdate, session: DbSession, user: AdminUser
+):
+    account = await _account(session, account_id)
+    if payload.auto_redeem and not account.game_uuid:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "This account has no login: its owner has to scan /giftcode login first",
         )
-        if taken is not None:
-            raise HTTPException(
-                status.HTTP_409_CONFLICT, "Another account already has that game id"
-            )
-
-    if "game_uid" in data:
-        account.game_uid = data["game_uid"]
-    if "game_uuid" in data:
-        account.game_uuid = data["game_uuid"]
-        account.game_login_failed_at = None      # a new token deserves a fresh try
-    if "auto_redeem" in data and data["auto_redeem"] is not None:
-        account.auto_redeem = data["auto_redeem"]
-
-    if account.auto_redeem and not (account.game_uid and account.game_uuid):
-        if data.get("auto_redeem"):
-            raise HTTPException(
-                status.HTTP_409_CONFLICT,
-                "Auto-redeem needs both a game id and a login token",
-            )
-        # Something it depends on was just cleared, so it goes off with it.
-        account.auto_redeem = False
-
+    account.auto_redeem = payload.auto_redeem
     # The token is deliberately absent from the audit trail.
     await write_audit(
-        session, user, "giftcode.account", "app_user", account.id,
-        {"name": account.username, "game_uid": account.game_uid,
-         "auto_redeem": account.auto_redeem, "login": bool(account.game_uuid)},
+        session, user, "giftcode.account", "game_account", account.id,
+        {"name": account.label, "game_uid": account.game_uid, "auto_redeem": account.auto_redeem},
     )
     await session.commit()
     return _account_out(account)
+
+
+@router.delete("/accounts/{account_id}", status_code=status.HTTP_204_NO_CONTENT,
+               summary="Drop a game account, its login and its redemption history")
+async def delete_account(account_id: int, session: DbSession, user: AdminUser):
+    account = await _account(session, account_id)
+    await write_audit(
+        session, user, "giftcode.account.delete", "game_account", account.id,
+        {"name": account.label, "game_uid": account.game_uid},
+    )
+    await session.delete(account)
+    await session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 # ----------------------------------------------------------------------- run
@@ -115,10 +116,10 @@ async def run_status(_: AdminUser):
 async def start_run(session: DbSession, user: AdminUser):
     if giftcodes.state.running:
         raise HTTPException(status.HTTP_409_CONFLICT, "A run is already going")
-    if not await giftcodes.eligible_users(session):
+    if not await giftcodes.eligible_accounts(session):
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "No account is set up yet: it needs a game id, a login token and auto-redeem on",
+            "No game account is set up yet: someone has to scan /giftcode login first",
         )
     live = await session.scalar(
         select(func.count()).select_from(GiftCode).where(
@@ -146,22 +147,28 @@ async def list_codes(session: DbSession, _: AdminUser):
             .order_by(GiftCode.id.desc())
         )
     )
-    names = {u.id: u.username for u in await session.scalars(select(AppUser))}
-    eligible = await giftcodes.eligible_users(session)
+    accounts = {
+        a.id: a for a in await session.scalars(
+            select(GameAccount).options(selectinload(GameAccount.owner))
+        )
+    }
+    eligible = await giftcodes.eligible_accounts(session)
 
     out = []
     for code in codes:
-        by_user = {r.user_id: r for r in code.redemptions}
+        by_account = {r.account_id: r for r in code.redemptions}
         live = code.status == GiftCodeStatus.ACTIVE.value
         item = GiftCodeOut.model_validate(code)
         item.redeemed = sum(1 for r in code.redemptions if r.state in giftcodes.FINAL)
         item.waiting = (
-            sum(1 for u in eligible if giftcodes.is_owed(by_user.get(u.id))) if live else 0
+            sum(1 for a in eligible if giftcodes.is_owed(by_account.get(a.id))) if live else 0
         )
         item.results = [
             RedemptionOut(
-                user_id=r.user_id,
-                username=names.get(r.user_id),
+                account_id=r.account_id,
+                name=accounts[r.account_id].label if r.account_id in accounts else None,
+                owner=(accounts[r.account_id].owner.username
+                       if r.account_id in accounts else None),
                 state=r.state,
                 attempts=r.attempts,
                 response=r.response,
@@ -195,7 +202,9 @@ async def add_code(payload: GiftCodeCreate, session: DbSession, user: AdminUser)
     await session.commit()
     await session.refresh(code, ["redemptions"])
     out = GiftCodeOut.model_validate(code)
-    out.waiting = len(await giftcodes.eligible_users(session))
+    out.waiting = len(await giftcodes.eligible_accounts(session))
+    if out.waiting:
+        giftcodes.request_run()      # straight away, as a code from Discord would be
     return out
 
 

@@ -573,19 +573,49 @@ class AppUser(Base, TimestampMixin):
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
-    # The account's in-game id (16 digits, ending like ...413). Text, not a number:
-    # it is an identifier, and nothing here ever does arithmetic on it.
-    game_uid: Mapped[str | None] = mapped_column(String(20), unique=True, index=True)
-    # The website login token the gift-code site checks beside the id. A
-    # credential: written by an admin, read only by the redeemer, and never
-    # serialised, logged or put in the audit trail.
-    game_uuid: Mapped[str | None] = mapped_column(String(64))
-    # Set when the site refused that token, so the redeemer stops trying until
-    # a new one is saved.
-    game_login_failed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    auto_redeem: Mapped[bool] = mapped_column(
-        Boolean, default=False, server_default=false(), nullable=False
+    game_accounts: Mapped[list[GameAccount]] = relationship(
+        back_populates="owner", cascade="all, delete-orphan", order_by="GameAccount.id"
     )
+
+
+class GameAccount(Base, TimestampMixin):
+    """A Dark War account whose gift codes are redeemed for it.
+
+    One Discord account may hold several (a main and its alts), each logged in
+    by scanning `/giftcode login`; one game account belongs to one Discord
+    account.
+    """
+
+    __tablename__ = "game_accounts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[int] = mapped_column(
+        ForeignKey("app_users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    # The in-game id (16 digits, ending like ...413). Text, not a number: it is
+    # an identifier, and nothing here ever does arithmetic on it.
+    game_uid: Mapped[str] = mapped_column(String(20), unique=True, index=True, nullable=False)
+    # The in-game name the store gave at the last login.
+    name: Mapped[str | None] = mapped_column(String(100))
+    # The store login token the gift-code site checks beside the id. A
+    # credential: read only by the redeemer, and never serialised, logged or put
+    # in the audit trail.
+    game_uuid: Mapped[str | None] = mapped_column(String(64))
+    # Set when the site refused that token; its owner is told once, and a new
+    # scan clears it.
+    login_failed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    auto_redeem: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default=true(), nullable=False
+    )
+
+    owner: Mapped[AppUser] = relationship(back_populates="game_accounts")
+    redemptions: Mapped[list[GiftCodeRedemption]] = relationship(
+        back_populates="account", cascade="all, delete-orphan"
+    )
+
+    @property
+    def label(self) -> str:
+        return self.name or self.game_uid
 
 
 class GiftCodeStatus(enum.StrEnum):
@@ -643,14 +673,14 @@ class GiftCodeRedemption(Base, TimestampMixin):
     """
 
     __tablename__ = "gift_code_redemptions"
-    __table_args__ = (UniqueConstraint("code_id", "user_id", name="uq_redemption_pair"),)
+    __table_args__ = (UniqueConstraint("code_id", "account_id", name="uq_redemption_pair"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     code_id: Mapped[int] = mapped_column(
         ForeignKey("gift_codes.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    user_id: Mapped[int] = mapped_column(
-        ForeignKey("app_users.id", ondelete="CASCADE"), nullable=False, index=True
+    account_id: Mapped[int] = mapped_column(
+        ForeignKey("game_accounts.id", ondelete="CASCADE"), nullable=False, index=True
     )
     state: Mapped[str] = mapped_column(String(16), nullable=False)
     # Calls made for this pair, so an unknown code is not retried for ever.
@@ -662,6 +692,7 @@ class GiftCodeRedemption(Base, TimestampMixin):
     last_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     gift_code: Mapped[GiftCode] = relationship(back_populates="redemptions")
+    account: Mapped[GameAccount] = relationship(back_populates="redemptions")
 
 
 class WarLineup(Base, TimestampMixin):

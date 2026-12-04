@@ -4,16 +4,18 @@ import Banner from '../components/Banner.jsx'
 import ListRow from '../components/ListRow.jsx'
 
 /**
- * Gift codes for the game's own redeem page, and the accounts that want them
- * redeemed for them.
+ * Gift codes for the game's own redeem page, and the game accounts they are
+ * redeemed for.
  *
- * Add a code here and it waits. "Redeem now" walks every live code against every
- * account that has a game id, a login token and auto-redeem on, skipping each
- * pair that is already finished, so pressing it twice costs nothing. A run takes
- * about six seconds per call, so it works in the background and this page polls.
+ * Codes come in by themselves from the watched Discord channels; one added here
+ * is redeemed straight away too. "Redeem now" walks every live code against
+ * every game account with a login and auto-redeem on, skipping each pair that
+ * is already finished, so pressing it twice costs nothing. A run takes about
+ * six seconds per call, so it works in the background and this page polls.
  *
- * The login token is a credential: it can be typed in and replaced, and the
- * server never sends it back, so there is nothing here to show.
+ * Game accounts are added by their owners with /giftcode login in Discord.
+ * Here an admin can pause, resume or remove one. The login token is never sent
+ * to this page.
  */
 
 const fmtWhen = (iso) =>
@@ -54,6 +56,8 @@ const describeRun = (run) => {
   return parts.length ? parts.join(', ') : 'nothing needed redeeming'
 }
 
+const accountName = (a) => a.name ?? a.game_uid
+
 export default function GiftCodes() {
   const [codes, setCodes] = useState(null)
   const [accounts, setAccounts] = useState(null)
@@ -64,7 +68,6 @@ export default function GiftCodes() {
   const [openAccount, setOpenAccount] = useState(null)
   const [form, setForm] = useState({ code: '', note: '' })
   const [adding, setAdding] = useState(false)
-  const [edits, setEdits] = useState({})
   const [saving, setSaving] = useState(null)
   const wasRunning = useRef(false)
 
@@ -135,27 +138,27 @@ export default function GiftCodes() {
     }
   }
 
-  const editOf = (a) =>
-    edits[a.id] ?? { uid: a.game_uid ?? '', token: '', auto: a.auto_redeem }
-  const setEdit = (a, patch) =>
-    setEdits((all) => ({ ...all, [a.id]: { ...editOf(a), ...patch } }))
-
-  async function saveAccount(e, a, extra = {}) {
-    e.preventDefault()
-    const f = editOf(a)
+  async function setAuto(a, auto) {
     setSaving(a.id)
     setError(null)
     try {
-      const body = { game_uid: f.uid, auto_redeem: f.auto }
-      if (f.token.trim()) body.game_uuid = f.token
-      Object.assign(body, extra)
-      const updated = await api.updateGiftAccount(a.id, body)
+      const updated = await api.updateGiftAccount(a.id, { auto_redeem: auto })
       setAccounts((all) => all.map((x) => (x.id === a.id ? updated : x)))
-      setEdits((all) => {
-        const { [a.id]: _gone, ...rest } = all
-        return rest
-      })
-      setNote(`Saved ${a.username ?? 'the account'}.`)
+      setNote(`${auto ? 'Resumed' : 'Paused'} ${accountName(a)}.`)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setSaving(null)
+    }
+  }
+
+  async function dropAccount(a) {
+    if (!window.confirm(`Remove ${accountName(a)}? Its login and redemption history go with it.`)) return
+    setSaving(a.id)
+    try {
+      await api.deleteGiftAccount(a.id)
+      setOpenAccount(null)
+      await Promise.all([loadAccounts(), loadCodes()])
     } catch (err) {
       setError(err.message)
     } finally {
@@ -211,8 +214,9 @@ export default function GiftCodes() {
           </button>
         </div>
         <small className="muted">
-          It waits here until you press Redeem now. A code the game calls expired or used up
-          is closed for good.
+          It is redeemed for every game account straight away. Codes posted in the watched
+          Discord channels arrive by themselves. A code the game calls expired or used up is
+          closed for good.
         </small>
       </form>
 
@@ -253,8 +257,11 @@ export default function GiftCodes() {
                   ) : (
                     <ul className="names">
                       {c.results.map((r) => (
-                        <li key={r.user_id}>
-                          <span>{r.username ?? `Account ${r.user_id}`}</span>
+                        <li key={r.account_id}>
+                          <span>
+                            {r.name ?? `Account ${r.account_id}`}
+                            {r.owner && <span className="muted"> · {r.owner}</span>}
+                          </span>
                           <span className="muted">
                             {RESULT[r.state] ?? r.state}
                             {r.attempts > 1 && ` · ${r.attempts} tries`}
@@ -275,81 +282,60 @@ export default function GiftCodes() {
         })}
       </div>
 
-      <h3>Accounts</h3>
+      <h3>Game accounts</h3>
       <p className="muted">
-        Anyone who has signed in to this site. An account is redeemed for only when it has
-        a game id, a login token and auto-redeem on.
+        Added by their owners with <code>/giftcode login</code> in Discord, one scan per game
+        account. A paused account keeps its login but gets no codes.
       </p>
       {accounts === null && !error && <p className="muted">Loading…</p>}
+      {accounts?.length === 0 && <p className="muted">Nobody has logged in yet.</p>}
       <div className="cards rows">
-        {accounts?.map((a) => {
-          const f = editOf(a)
-          return (
-            <ListRow
-              key={a.id}
-              id={`account-${a.id}`}
-              enabled={a.auto_redeem}
-              title={a.username ?? `Account ${a.id}`}
-              where={a.game_uid ?? 'no game id'}
-              warn={a.login_failed_at ? 'login refused' : null}
-              when={a.auto_redeem ? 'auto-redeem on' : 'off'}
-              open={openAccount === a.id}
-              onToggle={() => setOpenAccount(openAccount === a.id ? null : a.id)}
-            >
-              <form onSubmit={(e) => saveAccount(e, a)}>
-                <label>
-                  Game id
-                  <input
-                    value={f.uid}
-                    onChange={(e) => setEdit(a, { uid: e.target.value })}
-                    inputMode="numeric"
-                    placeholder="1234567890123456"
-                    autoComplete="off"
-                  />
-                </label>
-                <label>
-                  Login token
-                  <input
-                    type="password"
-                    value={f.token}
-                    onChange={(e) => setEdit(a, { token: e.target.value })}
-                    placeholder={a.has_login ? 'Set. Paste a new one to replace it' : 'Paste the token'}
-                    autoComplete="off"
-                  />
-                </label>
-                {a.login_failed_at && (
-                  <p className="warn-line">
-                    The game refused this token on {fmtWhen(a.login_failed_at)}. Scan the QR
-                    code again and paste the new one.
-                  </p>
-                )}
-                <label className="inline">
-                  <input
-                    type="checkbox"
-                    checked={f.auto}
-                    onChange={(e) => setEdit(a, { auto: e.target.checked })}
-                  />
-                  Redeem codes for this account
-                </label>
-                <div className="card-actions">
-                  <button className="btn primary" type="submit" disabled={saving === a.id}>
-                    {saving === a.id ? 'Saving…' : 'Save'}
-                  </button>
-                  {a.has_login && (
-                    <button
-                      className="btn danger"
-                      type="button"
-                      disabled={saving === a.id}
-                      onClick={(e) => saveAccount(e, a, { game_uuid: '' })}
-                    >
-                      Remove token
-                    </button>
-                  )}
-                </div>
-              </form>
-            </ListRow>
-          )
-        })}
+        {accounts?.map((a) => (
+          <ListRow
+            key={a.id}
+            id={`account-${a.id}`}
+            enabled={a.auto_redeem}
+            title={accountName(a)}
+            where={a.username ?? 'unknown owner'}
+            warn={a.login_failed_at ? 'login ran out' : null}
+            when={!a.has_login ? 'no login' : a.auto_redeem ? 'redeeming' : 'paused'}
+            open={openAccount === a.id}
+            onToggle={() => setOpenAccount(openAccount === a.id ? null : a.id)}
+          >
+            <dl className="when">
+              <dt>Game id</dt>
+              <dd>{a.game_uid}</dd>
+              <dt>Owner</dt>
+              <dd>{a.username ?? 'unknown'}</dd>
+              <dt>Login</dt>
+              <dd>
+                {!a.has_login
+                  ? 'None'
+                  : a.login_failed_at
+                    ? `Ran out on ${fmtWhen(a.login_failed_at)}: the owner has been told to scan again`
+                    : 'Working'}
+              </dd>
+            </dl>
+            <div className="card-actions">
+              {a.auto_redeem ? (
+                <button className="btn" disabled={saving === a.id} onClick={() => setAuto(a, false)}>
+                  Pause
+                </button>
+              ) : (
+                <button
+                  className="btn primary"
+                  disabled={saving === a.id || !a.has_login}
+                  onClick={() => setAuto(a, true)}
+                >
+                  Resume
+                </button>
+              )}
+              <button className="btn danger" disabled={saving === a.id} onClick={() => dropAccount(a)}>
+                Remove
+              </button>
+            </div>
+          </ListRow>
+        ))}
       </div>
     </div>
   )
