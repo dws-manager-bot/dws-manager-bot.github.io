@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     # registered on the application, and points at THIS api, not the SPA.
     oauth_redirect_uri: str = "https://dws-api.xronocore.qzz.io/auth/callback"
     # Where the API bounces the browser once a session is minted.
-    frontend_url: str = "https://pou.actuallyplaying.com"
+    frontend_url: str = "https://pou.migrate413.com"
 
     # Discord role names that may use the admin pages and admin bot commands.
     admin_roles: Annotated[list[str], NoDecode] = Field(
@@ -46,9 +46,12 @@ class Settings(BaseSettings):
     jwt_ttl_hours: int = 12
 
     # Origins allowed to call this API from a browser. The custom domain is the
-    # production one; localhost entries make `npm run dev` work.
+    # production one; localhost entries make `npm run dev` work. The site moved
+    # to pou.migrate413.com on 2026-12-04, when actuallyplaying.com stopped
+    # resolving for some members; the old addresses stay for anyone still on them.
     cors_origins: Annotated[list[str], NoDecode] = Field(
         default_factory=lambda: [
+            "https://pou.migrate413.com",
             "https://pou.actuallyplaying.com",
             "https://pou.actuallygaming.com",
             # The Pages address. Login returns to whichever of these the

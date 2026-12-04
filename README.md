@@ -8,7 +8,7 @@ coming events, the upgrade calculators and the hive map, which came from
 pou-rocks.github.io — are for every member, in the game's sixteen languages.
 
 ```
-GitHub Pages  ──  pou.actuallyplaying.com                  static backoffice (HTTPS)
+GitHub Pages  ──  pou.migrate413.com                      static backoffice (HTTPS)
       │           Discord OAuth2 login → short-lived JWT
       ▼
 https://dws-api.xronocore.qzz.io                            Cloudflare tunnel, edge TLS
@@ -110,8 +110,14 @@ The repo is named `dws-manager-bot.github.io` inside the org of the same
 name, which makes it an *organization site* served from the domain root.
 That is why Vite's `base` is `/` rather than a repo subpath.
 
-It is served on the custom domain `pou.actuallyplaying.com` (**Settings → Pages →
-Custom domain**), and `dws-manager-bot.github.io` redirects there.
+It is served on the custom domain `pou.migrate413.com` (**Settings → Pages →
+Custom domain**), and `dws-manager-bot.github.io` redirects there. The DNS
+record is a CNAME `pou` → `dws-manager-bot.github.io` in the `migrate413.com`
+zone on Cloudflare, **DNS only**: proxied, GitHub cannot issue the HTTPS
+certificate. Until 2026-12-04 the site was `pou.actuallyplaying.com`, a
+coworker's domain that stopped resolving for some members. `migrate413.com`
+itself is the State 413 migration site (`XronAce/join_413_site`), whose front
+page links here as "PoU Member Sign-In".
 
 Pushing to `main` builds and publishes it. The API's `CORS_ORIGINS` must include
 the address the site is actually served from — the custom domain — and
