@@ -10,8 +10,8 @@ reconnect for posts made while it was away. Whatever is still owed is retried
 every few hours, which is also when an expired login is found and its owner is
 told, once, to scan again.
 
-Only the Discord accounts in GIFT_LOGIN_DISCORD_IDS may log in, while the
-feature is tried out.
+Who may log in: the Discord accounts in GIFT_LOGIN_DISCORD_IDS, and, with
+GIFT_LOGIN_OPEN on, every alliance member, by the same roles the site uses.
 """
 from __future__ import annotations
 
@@ -31,6 +31,7 @@ from ...db import SessionLocal, get_sessionmaker
 from ...gamelogin import AccountTaken, LoginError, TooMany
 from ...giftwatch import CATCH_UP_MESSAGES, extract_codes, ingest, is_recent
 from ...models import GameAccount
+from ...permissions import access_level
 
 log = logging.getLogger(__name__)
 
@@ -67,9 +68,9 @@ class GiftCodes(commands.Cog):
         name="login", description="Scan a QR with the game so your gift codes are redeemed for you"
     )
     async def login(self, interaction: discord.Interaction) -> None:
-        if interaction.user.id not in self.settings.gift_login_discord_ids:
+        if not may_log_in(interaction.user):
             await interaction.response.send_message(
-                "Gift-code login isn't open to everyone yet.", ephemeral=True
+                "Gift-code login is for PoU alliance members.", ephemeral=True
             )
             return
         await interaction.response.defer(ephemeral=True, thinking=True)
@@ -268,6 +269,21 @@ class GiftCodes(commands.Cog):
             "so I can't redeem codes for it any more. Run `/giftcode login` in the PoU server "
             "and scan the new QR with that account, and I'll pick up every code it missed."
         )
+
+
+def may_log_in(user: discord.abc.User) -> bool:
+    """Listed accounts always; with GIFT_LOGIN_OPEN, anyone the site would let in too."""
+    settings = get_settings()
+    if user.id in settings.gift_login_discord_ids:
+        return True
+    if not settings.gift_login_open:
+        return False
+    roles = getattr(user, "roles", None)
+    guild = getattr(user, "guild", None)
+    if roles is None or guild is None:       # not in the server, e.g. a DM
+        return False
+    is_owner = user.id == guild.owner_id
+    return access_level((r.name for r in roles), is_owner=is_owner) is not None
 
 
 def account_line(account: GameAccount) -> str:

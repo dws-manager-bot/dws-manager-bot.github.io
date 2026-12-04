@@ -37,8 +37,10 @@ class Settings(BaseSettings):
     )
 
     # --- Gift codes ---
-    # Discord accounts that may use /giftcode login. Empty means nobody: it is
-    # opened one account at a time while the feature is tried out.
+    # Whether every alliance member (a member or admin role, as for the site)
+    # may use /giftcode login. Off, only the accounts listed below may.
+    gift_login_open: bool = False
+    # Discord accounts that may use /giftcode login whatever their roles.
     gift_login_discord_ids: Annotated[list[int], NoDecode] = Field(default_factory=list)
     # Channels whose posts are read for gift codes: the followed announcement
     # channels in the dws-gift-code server. Empty means none are watched.

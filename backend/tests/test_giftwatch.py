@@ -154,3 +154,39 @@ def test_nobody_may_log_in_and_nothing_is_watched_unless_configured(monkeypatch)
     monkeypatch.delenv("GIFT_CODE_CHANNEL_IDS", raising=False)
     s = Settings(_env_file=None)
     assert (s.gift_login_discord_ids, s.gift_code_channel_ids) == ([], [])
+
+
+# ------------------------------------------------------- who may log in
+
+def _member(user_id, *roles, owner_id=999):
+    from types import SimpleNamespace
+    return SimpleNamespace(id=user_id, roles=[SimpleNamespace(name=r) for r in roles],
+                           guild=SimpleNamespace(owner_id=owner_id))
+
+
+@pytest.mark.parametrize(
+    ("open_", "listed", "member", "allowed"),
+    [
+        (False, [7], _member(7), True),                     # the trial list, as before
+        (False, [7], _member(8, "Members"), False),          # closed: members wait
+        (True, [], _member(8, "Members"), True),             # open: any member
+        (True, [], _member(8, "R5"), True),                  # an admin role counts
+        (True, [], _member(8, "Guest"), False),              # guests stay out
+        (True, [], _member(8), False),                       # no role at all
+        (True, [], _member(999), True),                      # the server owner
+        (True, [7], _member(7), True),                       # listed people stay in
+    ],
+)
+def test_who_may_log_in_for_gift_codes(monkeypatch, open_, listed, member, allowed):
+    from dwsbot.config import get_settings
+    from dwsbot.discord_bot.cogs.giftcodes import may_log_in
+
+    monkeypatch.setenv("GIFT_LOGIN_OPEN", "true" if open_ else "false")
+    monkeypatch.setenv("GIFT_LOGIN_DISCORD_IDS", ",".join(map(str, listed)))
+    monkeypatch.setenv("ADMIN_ROLES", "Beasts,R5")
+    monkeypatch.setenv("MEMBER_ROLES", "Members")
+    get_settings.cache_clear()
+    try:
+        assert may_log_in(member) is allowed
+    finally:
+        get_settings.cache_clear()
