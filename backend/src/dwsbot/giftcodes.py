@@ -91,6 +91,21 @@ Caller = Callable[[str, str, str], Awaitable[tuple[Outcome, str]]]
 LoginLost = Callable[[GameAccount], Awaitable[None]]
 
 
+@dataclass(frozen=True)
+class Result:
+    """How one call went, for the owner's report."""
+
+    owner: int          # Discord id of the account's owner
+    account: str        # the game account's name, or its id
+    code: str
+    outcome: Outcome
+    message: str
+
+
+# Told, once a run ends, how each call went, grouped by the owner's Discord id.
+ResultsReady = Callable[[dict[int, list[Result]]], Awaitable[None]]
+
+
 def http_caller(client: httpx.AsyncClient) -> Caller:
     async def call(uid: str, uuid: str, code: str) -> tuple[Outcome, str]:
         try:
@@ -131,6 +146,7 @@ async def run(
     cooldown: float = COOLDOWN_SECONDS,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     on_login_lost: LoginLost | None = None,
+    on_results: ResultsReady | None = None,
 ) -> dict[str, int]:
     """Redeem every live code for every account that is owed one.
 
@@ -141,8 +157,11 @@ async def run(
 
     An account whose login the site refuses is told once, through
     `on_login_lost`, when it goes from working to refused; a later run that
-    finds it still refused says nothing more.
+    finds it still refused says nothing more. Everything else the site answered
+    goes to `on_results` at the end, grouped by owner, so each person hears
+    once per run what happened to their accounts.
     """
+    results: list[Result] = []
     summary: Counter[str] = Counter()
     async with maker() as session:
         codes = list(
@@ -207,6 +226,9 @@ async def run(
                 row.last_attempt_at = now
                 account.login_failed_at = None     # the token worked
                 summary[outcome.value] += 1
+                results.append(Result(
+                    account.owner.discord_id, account.label, code.code, outcome, message
+                ))
 
                 if outcome in (Outcome.EXPIRED, Outcome.EXHAUSTED):
                     code.status = _STATE[outcome].value
@@ -216,6 +238,14 @@ async def run(
                     await session.commit()
                     break
                 await session.commit()
+    if results and on_results is not None:
+        by_owner: dict[int, list[Result]] = {}
+        for result in results:
+            by_owner.setdefault(result.owner, []).append(result)
+        try:
+            await on_results(by_owner)
+        except Exception:
+            log.exception("could not report gift-code results")
     return dict(summary)
 
 
@@ -240,6 +270,8 @@ class RunState:
 state = RunState()
 # Set by the bot once it is up: how an account hears its login ran out.
 login_lost: LoginLost | None = None
+# And how each person hears what a run did for them.
+results_ready: ResultsReady | None = None
 
 
 async def _guarded(maker: async_sessionmaker[AsyncSession]) -> None:
@@ -248,7 +280,8 @@ async def _guarded(maker: async_sessionmaker[AsyncSession]) -> None:
             while True:
                 state.again = False
                 state.summary = await run(
-                    maker, http_caller(client), on_login_lost=login_lost
+                    maker, http_caller(client), on_login_lost=login_lost,
+                    on_results=results_ready,
                 )
                 if not state.again:
                     break

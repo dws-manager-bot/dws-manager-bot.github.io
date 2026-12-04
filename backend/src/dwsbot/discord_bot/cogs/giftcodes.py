@@ -56,11 +56,13 @@ class GiftCodes(commands.Cog):
 
     async def cog_load(self) -> None:
         giftcodes.login_lost = self.tell_login_lost
+        giftcodes.results_ready = self.tell_results
         self.retry.start()
 
     async def cog_unload(self) -> None:
         self.retry.cancel()
         giftcodes.login_lost = None
+        giftcodes.results_ready = None
 
     # ------------------------------------------------------------------ login
 
@@ -269,6 +271,54 @@ class GiftCodes(commands.Cog):
             "so I can't redeem codes for it any more. Run `/giftcode login` in the PoU server "
             "and scan the new QR with that account, and I'll pick up every code it missed."
         )
+
+    async def tell_results(self, by_owner: dict[int, list[giftcodes.Result]]) -> None:
+        """One DM per person (split if long) with how each of their codes went."""
+        for discord_id, results in by_owner.items():
+            try:
+                person = self.bot.get_user(discord_id) or await self.bot.fetch_user(discord_id)
+                for text in results_messages(results):
+                    await person.send(text)
+            except discord.HTTPException:
+                # DMs closed, or not reachable: their results are on the Gift codes page.
+                log.warning("could not DM gift-code results to %s", discord_id)
+
+
+# What each answer means, said the way a member reads it.
+_MEANING = {
+    giftcodes.Outcome.OK: ("✅", "redeemed, check your in-game mail"),
+    giftcodes.Outcome.ALREADY: ("☑️", "already redeemed on this account"),
+    giftcodes.Outcome.EXPIRED: ("❌", "expired"),
+    giftcodes.Outcome.EXHAUSTED: ("❌", "used up: it had a limit and it's been reached"),
+    giftcodes.Outcome.NOT_FOUND: ("❌", "the game doesn't know this code (yet?)"),
+}
+_LIMIT = 2000
+
+
+def results_messages(results: list[giftcodes.Result]) -> list[str]:
+    """The report as Discord messages: by game account, one line per code, under 2000 chars."""
+    lines = ["🎁 **Gift code results**"]
+    by_account: dict[str, list[giftcodes.Result]] = {}
+    for result in results:
+        by_account.setdefault(result.account, []).append(result)
+    for account, rows in by_account.items():
+        lines.append(f"**{account}**")
+        for r in rows:
+            mark, meaning = _MEANING.get(
+                r.outcome, ("⚠️", f"the game's site answered with an error: {r.message}")
+            )
+            lines.append(f"{mark} `{r.code}`: {meaning}")
+
+    messages, current = [], ""
+    for line in lines:
+        if current and len(current) + 1 + len(line) > _LIMIT:
+            messages.append(current)
+            current = line
+        else:
+            current = f"{current}\n{line}" if current else line
+    if current:
+        messages.append(current)
+    return messages
 
 
 def may_log_in(user: discord.abc.User) -> bool:

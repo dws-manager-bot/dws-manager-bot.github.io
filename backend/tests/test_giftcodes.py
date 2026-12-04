@@ -525,3 +525,104 @@ def test_request_urls_never_reach_the_log():
     assert not logging.getLogger("httpx").isEnabledFor(logging.INFO)
     assert not logging.getLogger("httpcore").isEnabledFor(logging.INFO)
     assert logging.getLogger("httpx").isEnabledFor(logging.WARNING)
+
+
+# ------------------------------------------------------ results, by DM
+
+async def test_each_owner_gets_what_happened_to_their_accounts(db):
+    await add_user(db, 10, UID_A)                         # Goba's main
+    await add_user(db, 10, UID_B, name="Goba alt")        # and alt
+    await add_user(db, 11, "1000000000000003", name="Nyx")
+    await add_code(db, "OLD11111")
+    await add_code(db, "NEW22222")
+    site = Site({
+        "NEW22222": [(Outcome.OK, "ok")],
+        (UID_A, "OLD11111"): [(Outcome.ALREADY, "code already exchanged")],
+        (UID_B, "OLD11111"): [(Outcome.OK, "ok")],
+        ("1000000000000003", "OLD11111"): [(Outcome.NOT_FOUND, "gift code not exist")],
+    })
+    heard = {}
+
+    async def report(by_owner):
+        heard.update(by_owner)
+
+    await run(db, site, cooldown=0, sleep=_no_sleep, on_results=report)
+
+    assert sorted(heard) == [10, 11]
+    assert [(r.account, r.code, r.outcome) for r in heard[10]] == [
+        ("Goba", "NEW22222", Outcome.OK),
+        ("Goba alt", "NEW22222", Outcome.OK),
+        ("Goba", "OLD11111", Outcome.ALREADY),
+        ("Goba alt", "OLD11111", Outcome.OK),
+    ]
+    assert [(r.code, r.outcome, r.message) for r in heard[11]] == [
+        ("NEW22222", Outcome.OK, "ok"), ("OLD11111", Outcome.NOT_FOUND, "gift code not exist")]
+
+
+async def test_a_run_that_calls_nobody_reports_to_nobody(db):
+    await add_user(db, 10)
+    heard = []
+
+    async def report(by_owner):
+        heard.append(by_owner)
+
+    await run(db, Site({}), cooldown=0, sleep=_no_sleep, on_results=report)
+    assert heard == []
+
+
+async def test_a_refused_login_is_left_to_its_own_message(db):
+    await add_user(db, 10)
+    await add_code(db, "AAA11111")
+    heard = []
+
+    async def report(by_owner):
+        heard.append(by_owner)
+
+    await run(db, Site({"AAA11111": [(Outcome.LOGIN, "system fail")]}),
+              cooldown=0, sleep=_no_sleep, on_results=report)
+    assert heard == []
+
+
+async def test_a_report_that_cannot_be_sent_does_not_break_the_run(db):
+    await add_user(db, 10)
+    await add_code(db, "AAA11111")
+
+    async def report(by_owner):
+        raise RuntimeError("DMs closed")
+
+    summary = await run(db, Site({"AAA11111": [(Outcome.OK, "ok")]}),
+                        cooldown=0, sleep=_no_sleep, on_results=report)
+    assert summary == {"ok": 1}
+
+
+def test_the_message_says_what_each_result_means():
+    from dwsbot.discord_bot.cogs.giftcodes import results_messages
+    from dwsbot.giftcodes import Result
+
+    results = [
+        Result(10, "Goba", "NEW1", Outcome.OK, "ok"),
+        Result(10, "Goba", "OLD1", Outcome.ALREADY, "code already exchanged"),
+        Result(10, "Goba", "GONE1", Outcome.EXPIRED, "code expired"),
+        Result(10, "Goba", "FULL1", Outcome.EXHAUSTED, "count limit"),
+        Result(10, "Goba", "HUH1", Outcome.NOT_FOUND, "gift code not exist"),
+        Result(10, "Goba", "BAD1", Outcome.ERROR, "E001 boom"),
+        Result(10, "Goba alt", "NEW1", Outcome.OK, "ok"),
+    ]
+    [text] = results_messages(results)
+    assert "**Goba**" in text and "**Goba alt**" in text
+    assert text.index("**Goba**") < text.index("**Goba alt**")
+    for line in ("✅ `NEW1`", "☑️ `OLD1`", "❌ `GONE1`", "❌ `FULL1`", "❌ `HUH1`", "⚠️ `BAD1`"):
+        assert line in text
+    assert "expired" in text and "limit" in text and "E001 boom" in text
+
+
+def test_a_long_report_is_split_to_fit_discord():
+    from dwsbot.discord_bot.cogs.giftcodes import results_messages
+    from dwsbot.giftcodes import Result
+
+    results = [Result(10, f"Alt {n}", f"CODE{i:04d}", Outcome.EXPIRED, "code expired")
+               for n in range(10) for i in range(15)]
+    messages = results_messages(results)
+    assert len(messages) > 1
+    assert all(len(m) <= 2000 for m in messages)
+    assert sum(m.count("CODE") for m in messages) == 150
