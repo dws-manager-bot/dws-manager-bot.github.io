@@ -659,6 +659,10 @@ class GiftCode(Base, TimestampMixin):
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_by_id: Mapped[int | None] = mapped_column(BigInteger)
     created_by_name: Mapped[str | None] = mapped_column(String(100))
+    # Posted in the alliance's gift-codes channel once it first worked for
+    # someone; the message is edited when the code closes.
+    announced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    announce_message_id: Mapped[int | None] = mapped_column(BigInteger)
 
     redemptions: Mapped[list[GiftCodeRedemption]] = relationship(
         back_populates="gift_code", cascade="all, delete-orphan", order_by="GiftCodeRedemption.id"

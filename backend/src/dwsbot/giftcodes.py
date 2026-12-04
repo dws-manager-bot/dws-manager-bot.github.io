@@ -104,6 +104,10 @@ class Result:
 
 # Told, once a run ends, how each call went, grouped by the owner's Discord id.
 ResultsReady = Callable[[dict[int, list[Result]]], Awaitable[None]]
+# Posts a code that works in the alliance channel; returns the message id.
+Announce = Callable[[GiftCode], Awaitable[int | None]]
+# Marks the post of a code that has just closed.
+Closed = Callable[[GiftCode], Awaitable[None]]
 
 
 def http_caller(client: httpx.AsyncClient) -> Caller:
@@ -147,6 +151,8 @@ async def run(
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     on_login_lost: LoginLost | None = None,
     on_results: ResultsReady | None = None,
+    on_working: Announce | None = None,
+    on_closed: Closed | None = None,
 ) -> dict[str, int]:
     """Redeem every live code for every account that is owed one.
 
@@ -160,6 +166,10 @@ async def run(
     finds it still refused says nothing more. Everything else the site answered
     goes to `on_results` at the end, grouped by owner, so each person hears
     once per run what happened to their accounts.
+
+    The first time a code redeems for anyone it goes to `on_working`, to be
+    posted for the alliance, once; a posted code that closes goes to
+    `on_closed`, so the post can say so.
     """
     results: list[Result] = []
     summary: Counter[str] = Counter()
@@ -236,8 +246,12 @@ async def run(
                     code.closed_at = now
                     summary["codes_closed"] += 1
                     await session.commit()
+                    if code.announce_message_id is not None and on_closed is not None:
+                        await _quietly(on_closed(code), "mark the post of", code.code)
                     break
                 await session.commit()
+                if outcome is Outcome.OK and code.announced_at is None and on_working:
+                    await _announce(session, code, on_working)
     if results and on_results is not None:
         by_owner: dict[int, list[Result]] = {}
         for result in results:
@@ -247,6 +261,50 @@ async def run(
         except Exception:
             log.exception("could not report gift-code results")
     return dict(summary)
+
+
+async def _quietly(call: Awaitable[object], what: str, code: str) -> object:
+    """A post the run can live without: logged if it fails, never raised."""
+    try:
+        return await call
+    except Exception:
+        log.exception("could not %s gift code %s", what, code)
+        return None
+
+
+async def _announce(session: AsyncSession, code: GiftCode, post: Announce) -> None:
+    message_id = await _quietly(post(code), "post", code.code)
+    if message_id is not None:
+        code.announced_at = datetime.now(UTC)
+        code.announce_message_id = message_id
+        await session.commit()
+
+
+async def announce_backlog(maker: async_sessionmaker[AsyncSession], post: Announce) -> int:
+    """Post every live code that has worked for someone and is not posted yet.
+
+    Catches up on codes that worked before posting existed, or whose post
+    failed. Returns how many were posted.
+    """
+    posted = 0
+    async with maker() as session:
+        worked = (
+            select(GiftCodeRedemption.code_id)
+            .where(GiftCodeRedemption.state == RedemptionState.REDEEMED.value)
+        )
+        codes = list(await session.scalars(
+            select(GiftCode)
+            .where(
+                GiftCode.status == GiftCodeStatus.ACTIVE.value,
+                GiftCode.announced_at.is_(None),
+                GiftCode.id.in_(worked),
+            )
+            .order_by(GiftCode.id)
+        ))
+        for code in codes:
+            await _announce(session, code, post)
+            posted += code.announced_at is not None
+    return posted
 
 
 # ------------------------------------------------------------- the one run
@@ -272,6 +330,9 @@ state = RunState()
 login_lost: LoginLost | None = None
 # And how each person hears what a run did for them.
 results_ready: ResultsReady | None = None
+# And how a code that works reaches the alliance channel, and its post is marked closed.
+announce: Announce | None = None
+announce_closed: Closed | None = None
 
 
 async def _guarded(maker: async_sessionmaker[AsyncSession]) -> None:
@@ -281,8 +342,10 @@ async def _guarded(maker: async_sessionmaker[AsyncSession]) -> None:
                 state.again = False
                 state.summary = await run(
                     maker, http_caller(client), on_login_lost=login_lost,
-                    on_results=results_ready,
+                    on_results=results_ready, on_working=announce, on_closed=announce_closed,
                 )
+                if announce is not None:
+                    await announce_backlog(maker, announce)
                 if not state.again:
                     break
     except Exception:

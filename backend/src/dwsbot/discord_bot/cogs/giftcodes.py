@@ -57,12 +57,17 @@ class GiftCodes(commands.Cog):
     async def cog_load(self) -> None:
         giftcodes.login_lost = self.tell_login_lost
         giftcodes.results_ready = self.tell_results
+        if self.settings.gift_code_announce_channel_id:
+            giftcodes.announce = self.post_code
+            giftcodes.announce_closed = self.mark_closed
         self.retry.start()
 
     async def cog_unload(self) -> None:
         self.retry.cancel()
         giftcodes.login_lost = None
         giftcodes.results_ready = None
+        giftcodes.announce = None
+        giftcodes.announce_closed = None
 
     # ------------------------------------------------------------------ login
 
@@ -238,6 +243,8 @@ class GiftCodes(commands.Cog):
             added += await self._take(list(reversed(recent)))
         if added:
             giftcodes.request_run()
+        if giftcodes.announce is not None:
+            await giftcodes.announce_backlog(get_sessionmaker(), giftcodes.announce)
 
     async def _take(self, messages: list[discord.Message]) -> list[str]:
         added: list[str] = []
@@ -266,22 +273,38 @@ class GiftCodes(commands.Cog):
     async def tell_login_lost(self, account: GameAccount) -> None:
         discord_id = account.owner.discord_id
         person = self.bot.get_user(discord_id) or await self.bot.fetch_user(discord_id)
-        await person.send(
-            f"The gift-code login for **{account.label}** (`{account.game_uid}`) has run out, "
-            "so I can't redeem codes for it any more. Run `/giftcode login` in the PoU server "
-            "and scan the new QR with that account, and I'll pick up every code it missed."
-        )
+        await person.send(embed=login_lost_embed(account))
 
     async def tell_results(self, by_owner: dict[int, list[giftcodes.Result]]) -> None:
         """One DM per person (split if long) with how each of their codes went."""
         for discord_id, results in by_owner.items():
             try:
                 person = self.bot.get_user(discord_id) or await self.bot.fetch_user(discord_id)
-                for text in results_messages(results):
-                    await person.send(text)
+                for embed in results_embeds(results):
+                    await person.send(embed=embed)
             except discord.HTTPException:
                 # DMs closed, or not reachable: their results are on the Gift codes page.
                 log.warning("could not DM gift-code results to %s", discord_id)
+
+    # ----------------------------------------------------------------- posting
+
+    async def _channel(self) -> discord.abc.Messageable:
+        channel_id = self.settings.gift_code_announce_channel_id
+        return self.bot.get_channel(channel_id) or await self.bot.fetch_channel(channel_id)
+
+    async def post_code(self, code) -> int:
+        channel = await self._channel()
+        message = await channel.send(
+            embed=code_embed(code.code, code.note),
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
+        log.info("posted gift code %s", code.code)
+        return message.id
+
+    async def mark_closed(self, code) -> None:
+        channel = await self._channel()
+        message = await channel.fetch_message(code.announce_message_id)
+        await message.edit(embed=closed_embed(code.code, code.status, code.closed_at))
 
 
 # What each answer means, said the way a member reads it.
@@ -292,33 +315,113 @@ _MEANING = {
     giftcodes.Outcome.EXHAUSTED: ("❌", "used up: it had a limit and it's been reached"),
     giftcodes.Outcome.NOT_FOUND: ("❌", "the game doesn't know this code (yet?)"),
 }
-_LIMIT = 2000
+GOLD = discord.Colour(0xEAB308)
+GREEN = discord.Colour(0x22C55E)
+GREY = discord.Colour(0x71717A)
+RED = discord.Colour(0xEF4444)
+STORE = "https://darkwar-survival.com/#/en/order"
+# An embed description holds 4096 characters; stay clear of it.
+_DESCRIPTION = 3800
 
 
-def results_messages(results: list[giftcodes.Result]) -> list[str]:
-    """The report as Discord messages: by game account, one line per code, under 2000 chars."""
-    lines = ["🎁 **Gift code results**"]
+def results_embeds(results: list[giftcodes.Result]) -> list[discord.Embed]:
+    """The report as embeds: one block per game account, a line per code."""
+    blocks = []
     by_account: dict[str, list[giftcodes.Result]] = {}
     for result in results:
         by_account.setdefault(result.account, []).append(result)
     for account, rows in by_account.items():
-        lines.append(f"**{account}**")
+        lines = [f"**{account}**"]
         for r in rows:
             mark, meaning = _MEANING.get(
                 r.outcome, ("⚠️", f"the game's site answered with an error: {r.message}")
             )
-            lines.append(f"{mark} `{r.code}`: {meaning}")
+            lines.append(f"{mark} `{r.code}` · {meaning}")
+        blocks.append(lines)
 
-    messages, current = [], ""
-    for line in lines:
-        if current and len(current) + 1 + len(line) > _LIMIT:
-            messages.append(current)
-            current = line
-        else:
-            current = f"{current}\n{line}" if current else line
-    if current:
-        messages.append(current)
-    return messages
+    pages: list[list[str]] = [[]]
+    size = 0
+    for lines in blocks:
+        for line in lines:
+            if size + len(line) + 1 > _DESCRIPTION and pages[-1]:
+                pages.append([])
+                size = 0
+            pages[-1].append(line)
+            size += len(line) + 1
+        if pages[-1]:
+            pages[-1].append("")
+            size += 1
+
+    won = sum(r.outcome is giftcodes.Outcome.OK for r in results)
+    embeds = []
+    for n, page in enumerate(pages, 1):
+        embed = discord.Embed(
+            title="🎁 Gift code results" + (f" ({n}/{len(pages)})" if len(pages) > 1 else ""),
+            description="\n".join(page).strip(),
+            colour=GREEN if won else GREY,
+        )
+        if n == len(pages):
+            embed.set_footer(text=(
+                f"{won} new reward{'s' if won != 1 else ''} in your in-game mail"
+                if won else "Nothing new this time"
+            ))
+        embeds.append(embed)
+    return embeds
+
+
+def login_lost_embed(account: GameAccount) -> discord.Embed:
+    embed = discord.Embed(
+        title="⚠️ Gift-code login ran out",
+        description=(
+            f"I can't redeem codes for **{account.label}** (`{account.game_uid}`) any more: "
+            "the game stopped accepting its login."
+        ),
+        colour=RED,
+    )
+    embed.add_field(
+        name="To fix it",
+        value="Run `/giftcode login` in the PoU server and scan the new QR with that account. "
+              "I'll pick up every code it missed.",
+        inline=False,
+    )
+    return embed
+
+
+def code_embed(code: str, source: str | None) -> discord.Embed:
+    """The alliance post for a code that works: easy to copy, and how to use it."""
+    embed = discord.Embed(
+        title="🎁 New gift code",
+        description=f"```\n{code}\n```\nConfirmed working: it has already redeemed for a member.",
+        colour=GOLD,
+        timestamp=datetime.now(UTC),
+    )
+    embed.add_field(
+        name="Redeem it yourself",
+        value=f"[Official store]({STORE}) → log in at the top right → ☰ menu → "
+              "**Official Mall** → **Gift Center** → enter the code",
+        inline=False,
+    )
+    embed.add_field(
+        name="Or never miss one",
+        value="Run `/giftcode login` and scan the QR once: every new code is redeemed for you "
+              "and lands in your in-game mail.",
+        inline=False,
+    )
+    if source:
+        embed.set_footer(text=f"Seen in {source}")
+    return embed
+
+
+def closed_embed(code: str, status: str, closed_at: datetime | None) -> discord.Embed:
+    """The same post once the game says the code is over."""
+    why = "has expired" if status == "expired" else "has been used up (its limit was reached)"
+    embed = discord.Embed(
+        title=f"~~{code}~~ · no longer works",
+        description=f"This code {why}. New codes are posted here as soon as they work.",
+        colour=GREY,
+        timestamp=closed_at or datetime.now(UTC),
+    )
+    return embed
 
 
 def may_log_in(user: discord.abc.User) -> bool:

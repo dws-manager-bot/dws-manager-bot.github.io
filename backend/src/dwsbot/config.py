@@ -45,6 +45,9 @@ class Settings(BaseSettings):
     # Channels whose posts are read for gift codes: the followed announcement
     # channels in the dws-gift-code server. Empty means none are watched.
     gift_code_channel_ids: Annotated[list[int], NoDecode] = Field(default_factory=list)
+    # The alliance channel where a code is posted once it has worked for
+    # someone (PoU's #gift-codes). None: codes are not posted.
+    gift_code_announce_channel_id: int | None = None
 
     # --- Database ---
     database_url: str = Field(

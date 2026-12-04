@@ -596,7 +596,7 @@ async def test_a_report_that_cannot_be_sent_does_not_break_the_run(db):
 
 
 def test_the_message_says_what_each_result_means():
-    from dwsbot.discord_bot.cogs.giftcodes import results_messages
+    from dwsbot.discord_bot.cogs.giftcodes import results_embeds
     from dwsbot.giftcodes import Result
 
     results = [
@@ -608,21 +608,128 @@ def test_the_message_says_what_each_result_means():
         Result(10, "Goba", "BAD1", Outcome.ERROR, "E001 boom"),
         Result(10, "Goba alt", "NEW1", Outcome.OK, "ok"),
     ]
-    [text] = results_messages(results)
+    [embed] = results_embeds(results)
+    text = embed.description
     assert "**Goba**" in text and "**Goba alt**" in text
     assert text.index("**Goba**") < text.index("**Goba alt**")
     for line in ("✅ `NEW1`", "☑️ `OLD1`", "❌ `GONE1`", "❌ `FULL1`", "❌ `HUH1`", "⚠️ `BAD1`"):
         assert line in text
     assert "expired" in text and "limit" in text and "E001 boom" in text
+    assert embed.footer.text == "2 new rewards in your in-game mail"
 
 
 def test_a_long_report_is_split_to_fit_discord():
-    from dwsbot.discord_bot.cogs.giftcodes import results_messages
+    from dwsbot.discord_bot.cogs.giftcodes import results_embeds
     from dwsbot.giftcodes import Result
 
     results = [Result(10, f"Alt {n}", f"CODE{i:04d}", Outcome.EXPIRED, "code expired")
-               for n in range(10) for i in range(15)]
-    messages = results_messages(results)
-    assert len(messages) > 1
-    assert all(len(m) <= 2000 for m in messages)
-    assert sum(m.count("CODE") for m in messages) == 150
+               for n in range(10) for i in range(30)]
+    embeds = results_embeds(results)
+    assert len(embeds) > 1
+    assert all(len(e.description) <= 4096 for e in embeds)
+    assert sum(e.description.count("CODE") for e in embeds) == 300
+    assert embeds[-1].footer.text == "Nothing new this time"
+
+
+def test_the_channel_post_is_easy_to_copy_and_says_how_to_use_it():
+    from dwsbot.discord_bot.cogs.giftcodes import closed_embed, code_embed
+
+    post = code_embed("FROST2", "#atlantis-gift-code")
+    assert "```\nFROST2\n```" in post.description
+    assert any("/giftcode login" in f.value for f in post.fields)
+    assert post.footer.text == "Seen in #atlantis-gift-code"
+    done = closed_embed("FROST2", "exhausted", None)
+    assert "FROST2" in done.title and "used up" in done.description
+
+
+# ------------------------------------------- posting codes that work
+
+class Channel:
+    """A stand-in for the alliance's #gift-codes: remembers posts and edits."""
+
+    def __init__(self, fail=False):
+        self.posted, self.closed, self.fail = [], [], fail
+
+    async def post(self, code):
+        if self.fail:
+            raise RuntimeError("no permission")
+        self.posted.append(code.code)
+        return 5000 + len(self.posted)
+
+    async def close(self, code):
+        self.closed.append((code.code, code.status, code.announce_message_id))
+
+
+async def go_posting(db, site, channel):
+    return await run(db, site, cooldown=0, sleep=_no_sleep,
+                     on_working=channel.post, on_closed=channel.close)
+
+
+async def test_a_code_is_posted_once_the_first_time_it_works(db):
+    await add_user(db, 10, UID_A)
+    await add_user(db, 11, UID_B, name="Nyx")
+    await add_code(db, "WORKS111")
+    channel = Channel()
+    await go_posting(db, Site({"WORKS111": [(Outcome.OK, "ok")]}), channel)
+    # A third account joins later and redeems it too: no second post.
+    await add_user(db, 12, "1000000000000003", name="Sol")
+    await go_posting(db, Site({"WORKS111": [(Outcome.OK, "ok")]}), channel)
+
+    assert channel.posted == ["WORKS111"]
+    async with db() as s:
+        code = await s.scalar(select(GiftCode))
+        assert code.announce_message_id == 5001 and code.announced_at is not None
+
+
+async def test_a_code_nobody_could_redeem_is_never_posted(db):
+    await add_user(db, 10)
+    await add_code(db, "HADIT111")
+    await add_code(db, "DEAD1111")
+    channel = Channel()
+    await go_posting(db, Site({"HADIT111": [(Outcome.ALREADY, "code already exchanged")],
+                               "DEAD1111": [(Outcome.EXPIRED, "code expired")]}), channel)
+    assert channel.posted == [] and channel.closed == []
+
+
+async def test_a_posted_code_that_closes_gets_its_post_marked(db):
+    await add_user(db, 10, UID_A)
+    await add_code(db, "SHORT111")
+    channel = Channel()
+    await go_posting(db, Site({"SHORT111": [(Outcome.OK, "ok")]}), channel)
+    await add_user(db, 11, UID_B, name="Nyx")
+    await go_posting(db, Site({"SHORT111": [(Outcome.EXHAUSTED, "count limit")]}), channel)
+    assert channel.closed == [("SHORT111", "exhausted", 5001)]
+
+
+async def test_a_post_that_fails_is_tried_again_at_the_next_success(db):
+    await add_user(db, 10, UID_A)
+    await add_code(db, "RETRY111")
+    await go_posting(db, Site({"RETRY111": [(Outcome.OK, "ok")]}), Channel(fail=True))
+    async with db() as s:
+        assert (await s.scalar(select(GiftCode))).announced_at is None
+
+    await add_user(db, 11, UID_B, name="Nyx")
+    channel = Channel()
+    summary = await go_posting(db, Site({"RETRY111": [(Outcome.OK, "ok")]}), channel)
+    assert channel.posted == ["RETRY111"] and summary == {"ok": 1}
+
+
+async def test_codes_that_worked_before_posting_existed_are_caught_up_on(db):
+    from dwsbot.giftcodes import announce_backlog
+
+    account = await add_user(db, 10)
+    worked = await add_code(db, "FROST2")
+    had = await add_code(db, "ITSDECEMBER")
+    await add_code(db, "GONE1111", status="expired")
+    async with db() as s:
+        s.add_all([
+            GiftCodeRedemption(code_id=worked, account_id=account, state="redeemed", attempts=1),
+            GiftCodeRedemption(code_id=had, account_id=account, state="already", attempts=1),
+        ])
+        await s.commit()
+    channel = Channel()
+
+    assert await announce_backlog(db, channel.post) == 1
+    assert await announce_backlog(db, channel.post) == 0       # once only
+    # Only a code that really redeemed for someone; "already had it" proves less.
+    assert channel.posted == ["FROST2"]
