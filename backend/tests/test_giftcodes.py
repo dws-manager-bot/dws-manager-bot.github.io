@@ -466,3 +466,53 @@ async def test_a_second_run_cannot_start_over_the_first(client_factory, db):
             assert (await c.get("/giftcodes/run")).json()["running"] is True
     finally:
         giftcodes.state.running = False
+
+
+# ------------------------------------------------------- a login that runs out
+
+async def test_the_owner_hears_once_when_their_login_runs_out(db):
+    await add_user(db, 10)
+    await add_code(db, "AAA111")
+    await add_code(db, "BBB222")
+    told = []
+
+    async def notify(user):
+        told.append(user.discord_id)
+
+    site = Site({"AAA111": [(Outcome.LOGIN, "system fail")],
+                 "BBB222": [(Outcome.LOGIN, "system fail")]})
+    await run(db, site, cooldown=0, sleep=_no_sleep, on_login_lost=notify)
+    # A later run finds it still refused: no second message.
+    await run(db, site, cooldown=0, sleep=_no_sleep, on_login_lost=notify)
+    assert told == [10]
+
+
+async def test_a_message_that_cannot_be_sent_does_not_stop_the_run(db):
+    await add_user(db, 10)
+    await add_user(db, 11, UID_B, name="Kagura")
+    await add_code(db, "AAA111")
+
+    async def notify(user):
+        raise RuntimeError("DMs closed")
+
+    site = Site({(UID_A, "AAA111"): [(Outcome.LOGIN, "system fail")],
+                 (UID_B, "AAA111"): [(Outcome.OK, "ok")]})
+    summary = await run(db, site, cooldown=0, sleep=_no_sleep, on_login_lost=notify)
+    assert summary == {"login_refused": 1, "ok": 1}
+
+
+async def test_a_code_arriving_mid_run_gets_a_run_of_its_own(db, monkeypatch):
+    runs = []
+
+    async def fake_run(maker, caller, **kw):
+        runs.append(1)
+        if len(runs) == 1:
+            # A new code is posted while the first run is still going.
+            assert giftcodes.request_run(db) is False
+        return {}
+
+    monkeypatch.setattr(giftcodes, "run", fake_run)
+    assert giftcodes.request_run(db) is True
+    await giftcodes.state.task
+    assert runs == [1, 1]
+    assert giftcodes.state.running is False

@@ -18,6 +18,7 @@ log = logging.getLogger(__name__)
 COGS = (
     "dwsbot.discord_bot.cogs.events",
     "dwsbot.discord_bot.cogs.admin",
+    "dwsbot.discord_bot.cogs.giftcodes",
 )
 
 
@@ -26,6 +27,9 @@ def build_intents() -> discord.Intents:
     # Privileged: enable "Server Members Intent" in the developer portal, or
     # role-based permission checks and roster sync will silently see nobody.
     intents.members = True
+    # Privileged too ("Message Content Intent"): without it every post in the
+    # watched gift-code channels reads as empty text.
+    intents.message_content = True
     return intents
 
 

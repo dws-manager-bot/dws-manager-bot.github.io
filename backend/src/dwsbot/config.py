@@ -36,6 +36,14 @@ class Settings(BaseSettings):
         default_factory=lambda: ["Members"]
     )
 
+    # --- Gift codes ---
+    # Discord accounts that may use /giftcode login. Empty means nobody: it is
+    # opened one account at a time while the feature is tried out.
+    gift_login_discord_ids: Annotated[list[int], NoDecode] = Field(default_factory=list)
+    # Channels whose posts are read for gift codes: the followed announcement
+    # channels in the dws-gift-code server. Empty means none are watched.
+    gift_code_channel_ids: Annotated[list[int], NoDecode] = Field(default_factory=list)
+
     # --- Database ---
     database_url: str = Field(
         default="postgresql+asyncpg://dws_manager@192.168.1.136:5432/dws_manager"
@@ -69,7 +77,10 @@ class Settings(BaseSettings):
     api_port: int = 8000
     log_level: str = "INFO"
 
-    @field_validator("admin_roles", "member_roles", "cors_origins", mode="before")
+    @field_validator(
+        "admin_roles", "member_roles", "cors_origins",
+        "gift_login_discord_ids", "gift_code_channel_ids", mode="before",
+    )
     @classmethod
     def _split_csv(cls, v):
         """Accept both a JSON list and a plain comma-separated env string."""

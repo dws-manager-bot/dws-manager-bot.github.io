@@ -28,6 +28,8 @@ dependencies = [
     "fonttools>=4.50.0",
     # FastAPI needs this to accept an uploaded file at all.
     "python-multipart>=0.0.9",
+    # Draws the gift-code login QR. Pure Python, writes PNG itself.
+    "segno>=1.6",
 ]
 
 [project.optional-dependencies]

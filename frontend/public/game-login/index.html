@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Gift-code login · PoU</title>
+<!--
+  The "Log in on this phone" button of /giftcode login lands here. The login
+  token rides after the # (never sent to any server); this page hands it to the
+  game the way the game's own store does, darkwarapp://login?token=…, and the
+  game asks to authorise the login. The bot is polling the store meanwhile and
+  answers in Discord as soon as the game says yes. No app bundle, on purpose:
+  nothing here needs one, and it has to open fast from a Discord tap.
+-->
+<style>
+  :root { color-scheme: dark; --bg: #18181b; --card: #27272a; --text: #fafafa; --soft: #a1a1aa; --gold: #eab308; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 16px;
+         background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, sans-serif; }
+  main { width: 100%; max-width: 420px; background: var(--card); border-radius: 16px; padding: 24px; }
+  h1 { margin: 0 0 8px; font-size: 20px; }
+  p { margin: 0 0 16px; color: var(--soft); }
+  a.btn { display: flex; align-items: center; justify-content: center; min-height: 48px; border-radius: 12px;
+          background: var(--gold); color: #18181b; font-weight: 700; text-decoration: none; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <section id="go" hidden>
+    <h1>Opening Dark War Survival…</h1>
+    <p>Allow the login when the game asks. Then go back to Discord: the bot confirms there within a few seconds.</p>
+    <a class="btn" id="open" href="#">Open the game</a>
+  </section>
+  <section id="done" hidden>
+    <h1>Done here</h1>
+    <p>Go back to Discord. The bot says there whether the login worked.</p>
+  </section>
+  <section id="bad" hidden>
+    <h1>This link has no login in it</h1>
+    <p>Run <code>/giftcode login</code> in Discord again and tap the new button.</p>
+  </section>
+</main>
+<script>
+  (function () {
+    var show = function (id) { document.getElementById(id).hidden = false }
+    if (/[?&]done=1/.test(location.search)) return show('done')
+    var token = location.hash.slice(1)
+    if (!/^[A-Za-z0-9-]{16,64}$/.test(token)) return show('bad')
+    // Take the token out of the address bar and history once it is read.
+    history.replaceState(null, '', location.pathname)
+    // Where the game sends the browser after authorising: this page, without the token.
+    var back = location.origin + location.pathname + '?done=1'
+    var link = 'darkwarapp://login?token=' + token + '&url=' + encodeURIComponent(back)
+    document.getElementById('open').href = link
+    show('go')
+    location.href = link
+  })()
+</script>
+</body>
+</html>

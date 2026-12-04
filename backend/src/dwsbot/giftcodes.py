@@ -8,10 +8,11 @@ not know answers `{"code": 10006}`; everything else answers `{"errorCode": ...}`
 Nothing here logs or stores the request, which carries the token. What is kept
 is the site's own `message`.
 
-One run at a time, started by an admin. The site rate-limits a little (E009,
-which clears in about six seconds), so calls are spaced out and a run takes
-roughly six seconds per call. That is why it runs in the background rather than
-inside the request that started it.
+One run at a time, started by an admin, by a new code in a watched channel,
+by a fresh login, or every few hours for whatever is still owed. The site
+rate-limits a little (E009, which clears in about six seconds), so calls are
+spaced out and a run takes roughly six seconds per call. That is why it runs
+in the background rather than inside the request that started it.
 """
 from __future__ import annotations
 
@@ -85,6 +86,8 @@ def interpret(body: object) -> tuple[Outcome, str]:
 
 
 Caller = Callable[[str, str, str], Awaitable[tuple[Outcome, str]]]
+# Told about an account whose login the site has just stopped accepting.
+LoginLost = Callable[[AppUser], Awaitable[None]]
 
 
 def http_caller(client: httpx.AsyncClient) -> Caller:
@@ -129,6 +132,7 @@ async def run(
     *,
     cooldown: float = COOLDOWN_SECONDS,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    on_login_lost: LoginLost | None = None,
 ) -> dict[str, int]:
     """Redeem every live code for every account that is owed one.
 
@@ -136,6 +140,10 @@ async def run(
     while we work. A code the site calls expired or used up is closed for all
     accounts and the run moves on. Each call is committed as it lands, so a run
     that dies halfway loses nothing it had already done.
+
+    An account whose login the site refuses is told once, through
+    `on_login_lost`, when it goes from working to refused; a later run that
+    finds it still refused says nothing more.
     """
     summary: Counter[str] = Counter()
     async with maker() as session:
@@ -172,10 +180,16 @@ async def run(
 
                 now = datetime.now(UTC)
                 if outcome is Outcome.LOGIN:
+                    newly = user.game_login_failed_at is None
                     user.game_login_failed_at = now
                     refused.add(user.id)
                     summary["login_refused"] += 1
                     await session.commit()
+                    if newly and on_login_lost is not None:
+                        try:
+                            await on_login_lost(user)
+                        except Exception:
+                            log.exception("could not tell account %s its login ran out", user.id)
                     continue
                 if outcome is Outcome.COOLDOWN:
                     # Still rate-limited: not the code's fault, so no attempt is spent.
@@ -217,15 +231,26 @@ class RunState:
     summary: dict[str, int] = field(default_factory=dict)
     error: str | None = None
     task: asyncio.Task | None = None
+    # A run was asked for while one was going: go round once more at the end,
+    # so a code posted mid-run is not left waiting for the next timer.
+    again: bool = False
 
 
 state = RunState()
+# Set by the bot once it is up: how an account hears its login ran out.
+login_lost: LoginLost | None = None
 
 
 async def _guarded(maker: async_sessionmaker[AsyncSession]) -> None:
     try:
         async with httpx.AsyncClient(timeout=15) as client:
-            state.summary = await run(maker, http_caller(client))
+            while True:
+                state.again = False
+                state.summary = await run(
+                    maker, http_caller(client), on_login_lost=login_lost
+                )
+                if not state.again:
+                    break
     except Exception:
         log.exception("gift-code run failed")
         state.error = "The run stopped on an error. The server log has the details."
@@ -246,3 +271,11 @@ def start(maker: async_sessionmaker[AsyncSession] | None = None) -> bool:
     # Kept on the state: the loop only holds a weak reference to a task.
     state.task = asyncio.create_task(_guarded(maker or get_sessionmaker()))
     return True
+
+
+def request_run(maker: async_sessionmaker[AsyncSession] | None = None) -> bool:
+    """Start a run, or, if one is going, have it go round once more. True if started."""
+    if state.running:
+        state.again = True
+        return False
+    return start(maker)
