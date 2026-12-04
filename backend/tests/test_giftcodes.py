@@ -516,3 +516,15 @@ async def test_a_code_arriving_mid_run_gets_a_run_of_its_own(db, monkeypatch):
     await giftcodes.state.task
     assert runs == [1, 1]
     assert giftcodes.state.running is False
+
+
+def test_request_urls_never_reach_the_log():
+    """The gift-code site takes the login token in the URL; httpx logs URLs at INFO."""
+    import logging
+
+    from dwsbot.main import configure_logging
+
+    configure_logging("INFO")
+    assert not logging.getLogger("httpx").isEnabledFor(logging.INFO)
+    assert not logging.getLogger("httpcore").isEnabledFor(logging.INFO)
+    assert logging.getLogger("httpx").isEnabledFor(logging.WARNING)

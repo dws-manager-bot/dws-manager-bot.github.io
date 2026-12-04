@@ -93,12 +93,21 @@ def _report_setup(task: asyncio.Task) -> None:
         log.info("scheduler start-up complete")
 
 
-async def _run() -> None:
-    settings = get_settings()
+def configure_logging(level: str) -> None:
     logging.basicConfig(
-        level=settings.log_level.upper(),
+        level=level.upper(),
         format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
     )
+    # httpx logs every request's full URL at INFO, and the gift-code site takes
+    # the login token in its query string: at INFO the token went to the log.
+    # Warnings and errors still come through.
+    for name in ("httpx", "httpcore"):
+        logging.getLogger(name).setLevel(logging.WARNING)
+
+
+async def _run() -> None:
+    settings = get_settings()
+    configure_logging(settings.log_level)
 
     scheduler.set_sender(bot.send_announcement)
 
