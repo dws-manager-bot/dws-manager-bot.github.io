@@ -19,6 +19,7 @@ COGS = (
     "dwsbot.discord_bot.cogs.events",
     "dwsbot.discord_bot.cogs.admin",
     "dwsbot.discord_bot.cogs.giftcodes",
+    "dwsbot.discord_bot.cogs.languages",
 )
 
 

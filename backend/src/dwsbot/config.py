@@ -49,6 +49,12 @@ class Settings(BaseSettings):
     # someone (PoU's #gift-codes). None: codes are not posted.
     gift_code_announce_channel_id: int | None = None
 
+    # --- Language channels ---
+    # PoU's #language-support: a member reacts with a flag on the bot's picker
+    # message there and gets that language's role, which shows them the
+    # matching #announcements-<code> channel. None: the picker is switched off.
+    language_channel_id: int | None = None
+
     # --- Database ---
     database_url: str = Field(
         default="postgresql+asyncpg://dws_manager@192.168.1.136:5432/dws_manager"
