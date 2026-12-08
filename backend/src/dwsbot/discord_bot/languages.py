@@ -30,14 +30,18 @@ class Language:
         return f"announcements-{self.code.lower()}"
 
 
-# The 13 non-English languages the game ships, in the order the Temple Strife
-# posts list them. The flag is the one most of our members would look for;
-# Arabic's is the UAE's because the game's own CountryCodeToLanguage maps AE
-# to Arabic (and has no SA).
+# The 14 non-English languages the game ships. The first 12 are in the order
+# the Temple Strife posts list them; the two Chinese come last, Traditional then
+# Simplified, because their flags were added to the live picker after the rest
+# and setup.py appends a missing reaction at the end. Listed anywhere else, the
+# text and the reactions would disagree on order.
+# The flag is the one most of our members would look for, and for Arabic and
+# Chinese it is one the game's own CountryCodeToLanguage maps to that language:
+# AE to Arabic (it has no SA), HK to Traditional and CN to Simplified Chinese.
+# Traditional was 🇹🇼 until 12-08; see LEGACY_FLAGS.
 LANGUAGES: tuple[Language, ...] = (
     Language("ko", "🇰🇷", "Korean", "한국어"),
     Language("ja", "🇯🇵", "Japanese", "日本語"),
-    Language("zh-Hant", "🇹🇼", "Traditional Chinese", "繁體中文"),
     Language("th", "🇹🇭", "Thai", "ไทย"),
     Language("vi", "🇻🇳", "Vietnamese", "Tiếng Việt"),
     Language("id", "🇮🇩", "Indonesian", "Bahasa Indonesia"),
@@ -48,7 +52,15 @@ LANGUAGES: tuple[Language, ...] = (
     Language("es", "🇪🇸", "Spanish", "Español"),
     Language("pt", "🇧🇷", "Portuguese", "Português"),
     Language("ar", "🇦🇪", "Arabic", "اللغة العربية"),
+    Language("zh-Hant", "🇭🇰", "Traditional Chinese", "繁體中文"),
+    Language("zh-Hans", "🇨🇳", "Simplified Chinese", "简体中文"),
 )
+
+# Flags a language used to have. A member who clicked one before the change
+# still holds the role (setup.py renames it in place), so taking that old
+# reaction away must still take the role away. Removals only: clicking an old
+# flag gives nothing.
+LEGACY_FLAGS: dict[str, str] = {"🇹🇼": "zh-Hant"}
 
 # The picker's how-to, one line per language, written in that language.
 # {flag} is the reaction, {channel} the language's channel (a mention).
@@ -70,6 +82,7 @@ HOW_TO: dict[str, str] = {
     "es": "Reacciona con {flag} para ver {channel}; quita la reacción para ocultarlo de nuevo.",
     "pt": "Reaja com {flag} para ver {channel}; remova a reação para ocultá-lo de novo.",
     "ar": "تفاعل بـ {flag} لإظهار قناة {channel}، وأزل التفاعل لإخفائها مرة أخرى.",
+    "zh-Hans": "点击 {flag} 反应即可看到 {channel}，取消反应后会再次隐藏。",
 }
 
 PICKER_INTRO = (
@@ -102,9 +115,15 @@ BY_FLAG: dict[str, Language] = {lang.flag: lang for lang in LANGUAGES}
 BY_CODE: dict[str, Language] = {lang.code: lang for lang in LANGUAGES}
 
 
-def language_for(emoji: str) -> Language | None:
-    """The language a reaction stands for; None for any other emoji."""
-    return BY_FLAG.get(emoji)
+def language_for(emoji: str, *, removed: bool = False) -> Language | None:
+    """The language a reaction stands for; None for any other emoji.
+
+    With `removed`, a retired flag in LEGACY_FLAGS also counts.
+    """
+    lang = BY_FLAG.get(emoji)
+    if lang is None and removed and emoji in LEGACY_FLAGS:
+        return BY_CODE[LEGACY_FLAGS[emoji]]
+    return lang
 
 
 def role_name_for(emoji: str) -> str | None:
@@ -137,7 +156,7 @@ def decide(
     """
     if not (in_picker_channel and on_bot_message) or reactor_is_bot:
         return Action.NONE
-    if language_for(emoji) is None:
+    if language_for(emoji, removed=not added) is None:
         return Action.NONE
     if added:
         return Action.GRANT if can_view_channel and not has_role else Action.NONE

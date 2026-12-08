@@ -64,8 +64,8 @@ class Languages(commands.Cog):
         return mine
 
     @staticmethod
-    def _role(guild: discord.Guild, emoji: str) -> discord.Role | None:
-        lang = language_for(emoji)
+    def _role(guild: discord.Guild, emoji: str, *, removed: bool = False) -> discord.Role | None:
+        lang = language_for(emoji, removed=removed)
         if lang is None:
             return None
         role = discord.utils.get(guild.roles, name=lang.role_name)
@@ -79,7 +79,8 @@ class Languages(commands.Cog):
         if self.channel_id is None or payload.channel_id != self.channel_id:
             return
         emoji = str(payload.emoji)
-        if emoji not in BY_FLAG or payload.guild_id is None:
+        # A retired flag (LEGACY_FLAGS) counts only when it is taken away.
+        if language_for(emoji, removed=not added) is None or payload.guild_id is None:
             return
         guild = self.bot.get_guild(payload.guild_id)
         channel = await self._channel()
@@ -92,7 +93,7 @@ class Languages(commands.Cog):
             except discord.HTTPException:
                 return
         author_id = getattr(payload, "message_author_id", None) if added else None
-        role = self._role(guild, emoji)
+        role = self._role(guild, emoji, removed=not added)
         if role is None:
             return
 
