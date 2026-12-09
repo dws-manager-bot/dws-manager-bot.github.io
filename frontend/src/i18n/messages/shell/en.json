@@ -15,7 +15,8 @@
     "open": "Language and time zone",
     "language": "Language",
     "zone": "Time zone",
-    "server_time": "Server time (UTC−2)"
+    "server_time": "Server time (UTC−2)",
+    "zone_toggle": "Switch between server time and your own time"
   },
   "zone_groups": {
     "common": "Common",

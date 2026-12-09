@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
-import { PrefsButton, PrefsPanel } from './components/Prefs.jsx'
+import { PrefsButton, PrefsPanel, ZoneToggle } from './components/Prefs.jsx'
 import { useI18n } from './i18n/I18n.jsx'
 import { api, clearToken, consumeTokenFromUrl, getToken, loginUrl } from './lib/api.js'
 import { navigate, onLinkClick, rememberReturn, takeReturn, usePath } from './lib/route.js'
@@ -178,6 +178,7 @@ export default function App() {
               </span>
             )}
             <span className="who muted small">{user.username}</span>
+            <ZoneToggle />
             <PrefsButton open={prefsOpen} onToggle={() => setPrefsOpen((o) => !o)} />
             <button
               className="btn ghost small"

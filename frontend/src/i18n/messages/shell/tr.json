@@ -15,7 +15,8 @@
     "open": "Dil ve saat dilimi",
     "language": "Dil",
     "zone": "Saat dilimi",
-    "server_time": "Sunucu saati (UTC−2)"
+    "server_time": "Sunucu saati (UTC−2)",
+    "zone_toggle": "Sunucu saati ile kendi saatin arasında geçiş yap"
   },
   "zone_groups": {
     "common": "Sık kullanılan",

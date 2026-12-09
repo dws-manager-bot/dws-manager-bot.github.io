@@ -1,5 +1,5 @@
 {
-  "title": "即將開始的活動",
+  "title": "活動",
   "caption": "未來 {days} 天的聯盟活動。",
   "zone": "時間以 {zone} 顯示。",
   "next": "下一個活動",
@@ -10,5 +10,18 @@
   "server_at": "伺服器時間 {time}",
   "moved": "已改期",
   "failed": "無法載入活動。",
-  "retry": "重試"
+  "retry": "重試",
+  "view_label": "檢視方式",
+  "view_month": "月",
+  "view_week": "週",
+  "view_day": "日",
+  "view_list": "列表",
+  "prev_period": "上一個",
+  "next_period": "下一個",
+  "day_none": "沒有活動",
+  "count": {
+    "other": "{count} 個活動"
+  },
+  "until": "至 {time}",
+  "filter_hint": "點按活動即可隱藏或顯示。"
 }

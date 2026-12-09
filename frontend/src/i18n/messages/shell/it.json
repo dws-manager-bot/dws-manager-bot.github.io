@@ -15,7 +15,8 @@
     "open": "Lingua e fuso orario",
     "language": "Lingua",
     "zone": "Fuso orario",
-    "server_time": "Ora del server (UTC−2)"
+    "server_time": "Ora del server (UTC−2)",
+    "zone_toggle": "Passa dall'ora del server alla tua ora"
   },
   "zone_groups": {
     "common": "Frequenti",

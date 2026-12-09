@@ -1,5 +1,5 @@
 {
-  "title": "Yaklaşan Etkinlikler",
+  "title": "Etkinlikler",
   "caption": "Önümüzdeki {days} günün ittifak etkinlikleri.",
   "zone": "Saatler {zone} saatine göre.",
   "next": "Sıradaki Etkinlik",
@@ -10,5 +10,19 @@
   "server_at": "Sunucu saatiyle {time}",
   "moved": "Ertelendi",
   "failed": "Etkinlikler yüklenemedi.",
-  "retry": "Tekrar dene"
+  "retry": "Tekrar dene",
+  "view_label": "Görünüm",
+  "view_month": "Ay",
+  "view_week": "Hafta",
+  "view_day": "Gün",
+  "view_list": "Liste",
+  "prev_period": "Önceki",
+  "next_period": "Sonraki",
+  "day_none": "Etkinlik yok",
+  "count": {
+    "one": "{count} etkinlik",
+    "other": "{count} etkinlik"
+  },
+  "until": "{time} saatine kadar",
+  "filter_hint": "Gizlemek veya göstermek için bir etkinliğe dokunun."
 }

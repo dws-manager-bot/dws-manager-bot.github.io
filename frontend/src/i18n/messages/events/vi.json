@@ -1,5 +1,5 @@
 {
-  "title": "Sự kiện sắp tới",
+  "title": "Sự kiện",
   "caption": "Các sự kiện của liên minh trong {days} ngày tới.",
   "zone": "Giờ theo {zone}.",
   "next": "Sự kiện tiếp theo",
@@ -10,5 +10,18 @@
   "server_at": "{time} giờ máy chủ",
   "moved": "Đã dời lịch",
   "failed": "Không tải được sự kiện.",
-  "retry": "Thử lại"
+  "retry": "Thử lại",
+  "view_label": "Chế độ xem",
+  "view_month": "Tháng",
+  "view_week": "Tuần",
+  "view_day": "Ngày",
+  "view_list": "Danh sách",
+  "prev_period": "Trước",
+  "next_period": "Sau",
+  "day_none": "Không có sự kiện",
+  "count": {
+    "other": "{count} sự kiện"
+  },
+  "until": "đến {time}",
+  "filter_hint": "Chạm vào một sự kiện để ẩn hoặc hiện."
 }

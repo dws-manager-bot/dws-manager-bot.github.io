@@ -230,6 +230,10 @@ class UpcomingOut(BaseModel):
     duration_minutes: int
     moved: bool = False
     note: str | None = None
+    # Which of the page's colors the event takes: its place among the enabled
+    # events in id order, so every member sees the same color for it whatever
+    # dates they are looking at.
+    color: int = 0
 
 
 class OccurrenceOverrideIn(BaseModel):

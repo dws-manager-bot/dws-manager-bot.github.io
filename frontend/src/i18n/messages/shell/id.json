@@ -15,7 +15,8 @@
     "open": "Bahasa dan zona waktu",
     "language": "Bahasa",
     "zone": "Zona waktu",
-    "server_time": "Waktu server (UTC−2)"
+    "server_time": "Waktu server (UTC−2)",
+    "zone_toggle": "Beralih antara waktu server dan waktu Anda"
   },
   "zone_groups": {
     "common": "Umum",

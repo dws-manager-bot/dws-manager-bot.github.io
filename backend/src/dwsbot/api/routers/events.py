@@ -30,16 +30,32 @@ async def _out(session, defn: EventDefinition) -> EventOut:
 
 
 @router.get("/upcoming", response_model=list[UpcomingOut], summary="What is on, for any member")
-async def upcoming(session: DbSession, _: CurrentUser, days: int = Query(14, ge=1, le=31)):
-    """Every enabled event's dates over the next `days`, soonest first.
+async def upcoming(
+    session: DbSession,
+    _: CurrentUser,
+    days: int = Query(14, ge=1, le=62),
+    start: datetime | None = None,
+):
+    """Every enabled event's dates over `days`, soonest first.
 
     The calendar the admins keep, read-only: a moved date shows where it went,
     a skipped one is gone, and one under way is still listed.
+
+    Without `start` the window opens now, so nothing already over is listed.
+    With it, the window is `start` .. `start + days`, past or not: a month grid
+    asks from its first visible day. 62 days is a six-week grid with room. A
+    `start` with no offset, or a bare date, is read as UTC.
     """
-    now = datetime.now(UTC)
+    if start is not None and start.tzinfo is None:
+        start = start.replace(tzinfo=UTC)
+    now = start or datetime.now(UTC)
     until = now + timedelta(days=days)
     rows = (
-        await session.scalars(select(EventDefinition).where(EventDefinition.enabled.is_(True)))
+        await session.scalars(
+            select(EventDefinition)
+            .where(EventDefinition.enabled.is_(True))
+            .order_by(EventDefinition.id)
+        )
     ).all()
     found = [
         UpcomingOut(
@@ -50,8 +66,9 @@ async def upcoming(session: DbSession, _: CurrentUser, days: int = Query(14, ge=
             duration_minutes=defn.duration_minutes,
             moved=o.moved,
             note=o.note,
+            color=slot,
         )
-        for defn in rows
+        for slot, defn in enumerate(rows)
         for o in await happening(session, defn, now=now, until=until)
     ]
     return sorted(found, key=lambda u: u.starts_at)

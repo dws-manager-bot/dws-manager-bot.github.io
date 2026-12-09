@@ -150,6 +150,37 @@ a.tab { display: inline-flex; align-items: center; text-decoration: none; }
 
 /* Language and time zone, folded under the header until asked for. */
 .prefs-toggle.on { color: var(--accent); border-color: var(--accent); }
+/* Server time / own time, a two-part switch beside the globe. */
+.zone-toggle {
+  display: inline-flex;
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px;
+  gap: 2px;
+}
+.zone-toggle button {
+  background: none;
+  border: 0;
+  border-radius: 999px;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 4px 9px;
+  min-height: 30px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.zone-toggle button:hover { color: var(--text); }
+.zone-toggle button.on { background: var(--accent); color: #18181b; }
+.zone-toggle button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* On the narrowest phones the toggle needs the room the health dots had. */
+@media (max-width: 400px) {
+  .user .health { display: none; }
+  .zone-toggle button { padding: 4px 7px; }
+}
 .prefs-panel { display: grid; gap: 10px; padding: 0 16px 12px; min-width: 0; }
 .prefs-panel select { min-width: 0; }
 

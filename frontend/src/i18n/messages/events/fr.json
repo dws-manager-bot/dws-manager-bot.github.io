@@ -1,5 +1,5 @@
 {
-  "title": "Événements à venir",
+  "title": "Événements",
   "caption": "Événements de l’alliance des {days} prochains jours.",
   "zone": "Heures affichées en {zone}.",
   "next": "Prochain événement",
@@ -10,5 +10,20 @@
   "server_at": "{time} heure du serveur",
   "moved": "Déplacé",
   "failed": "Impossible de charger les événements.",
-  "retry": "Réessayer"
+  "retry": "Réessayer",
+  "view_label": "Affichage",
+  "view_month": "Mois",
+  "view_week": "Semaine",
+  "view_day": "Jour",
+  "view_list": "Liste",
+  "prev_period": "Précédent",
+  "next_period": "Suivant",
+  "day_none": "Aucun événement",
+  "count": {
+    "one": "{count} événement",
+    "many": "{count} d’événements",
+    "other": "{count} événements"
+  },
+  "until": "jusqu’à {time}",
+  "filter_hint": "Touchez un événement pour le masquer ou l’afficher."
 }

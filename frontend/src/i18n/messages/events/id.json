@@ -1,5 +1,5 @@
 {
-  "title": "Event Mendatang",
+  "title": "Event",
   "caption": "Event aliansi untuk {days} hari ke depan.",
   "zone": "Waktu dalam {zone}.",
   "next": "Event Berikutnya",
@@ -10,5 +10,18 @@
   "server_at": "{time} waktu server",
   "moved": "Dipindah",
   "failed": "Gagal memuat event.",
-  "retry": "Coba lagi"
+  "retry": "Coba lagi",
+  "view_label": "Tampilan",
+  "view_month": "Bulan",
+  "view_week": "Minggu",
+  "view_day": "Hari",
+  "view_list": "Daftar",
+  "prev_period": "Sebelumnya",
+  "next_period": "Berikutnya",
+  "day_none": "Tidak ada event",
+  "count": {
+    "other": "{count} event"
+  },
+  "until": "sampai {time}",
+  "filter_hint": "Ketuk event untuk menyembunyikan atau menampilkannya."
 }

@@ -152,7 +152,11 @@ export const api = {
 
   listEvents: () => request('/events'),
   // Any member: the calendar the admins keep, moves and skips applied.
-  upcomingEvents: (days = 14) => request(`/events/upcoming?days=${days}`),
+  /* `start` opens the window there, past or not (a month grid's first day);
+     without it the window opens now. An API older than `start` answers 422
+     to more than 31 days, which is how the Events page tells. */
+  upcomingEvents: (days = 14, start = null) =>
+    request(`/events/upcoming?days=${days}${start ? `&start=${encodeURIComponent(start)}` : ''}`),
   createEvent: (data) => request('/events', { method: 'POST', body: JSON.stringify(data) }),
   updateEvent: (id, data) =>
     request(`/events/${id}`, { method: 'PUT', body: JSON.stringify(data) }),

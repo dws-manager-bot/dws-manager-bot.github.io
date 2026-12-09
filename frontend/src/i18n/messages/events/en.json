@@ -1,5 +1,5 @@
 {
-  "title": "Upcoming Events",
+  "title": "Events",
   "caption": "Alliance events over the next {days} days.",
   "zone": "Times in {zone}.",
   "next": "Next Event",
@@ -10,5 +10,19 @@
   "server_at": "{time} server time",
   "moved": "Moved",
   "failed": "Could not load the events.",
-  "retry": "Try again"
+  "retry": "Try again",
+  "view_label": "Calendar view",
+  "view_month": "Month",
+  "view_week": "Week",
+  "view_day": "Day",
+  "view_list": "List",
+  "prev_period": "Previous",
+  "next_period": "Next",
+  "day_none": "No events",
+  "count": {
+    "one": "{count} event",
+    "other": "{count} events"
+  },
+  "until": "until {time}",
+  "filter_hint": "Tap an event to hide or show it."
 }

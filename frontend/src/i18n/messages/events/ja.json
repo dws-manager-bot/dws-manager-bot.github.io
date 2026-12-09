@@ -1,5 +1,5 @@
 {
-  "title": "今後のイベント",
+  "title": "イベント",
   "caption": "今後{days}日間の同盟イベントです。",
   "zone": "時刻は{zone}で表示しています。",
   "next": "次のイベント",
@@ -10,5 +10,18 @@
   "server_at": "サーバー時間 {time}",
   "moved": "日程変更",
   "failed": "イベントを読み込めませんでした。",
-  "retry": "再試行"
+  "retry": "再試行",
+  "view_label": "表示形式",
+  "view_month": "月",
+  "view_week": "週",
+  "view_day": "日",
+  "view_list": "リスト",
+  "prev_period": "前へ",
+  "next_period": "次へ",
+  "day_none": "イベントなし",
+  "count": {
+    "other": "{count}件のイベント"
+  },
+  "until": "{time}まで",
+  "filter_hint": "イベントをタップすると表示／非表示を切り替えます。"
 }

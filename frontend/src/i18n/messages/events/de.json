@@ -1,5 +1,5 @@
 {
-  "title": "Anstehende Events",
+  "title": "Events",
   "caption": "Allianz-Events der nächsten {days} Tage.",
   "zone": "Zeiten in {zone}.",
   "next": "Nächstes Event",
@@ -10,5 +10,19 @@
   "server_at": "{time} Serverzeit",
   "moved": "Verschoben",
   "failed": "Die Events konnten nicht geladen werden.",
-  "retry": "Erneut versuchen"
+  "retry": "Erneut versuchen",
+  "view_label": "Ansicht",
+  "view_month": "Monat",
+  "view_week": "Woche",
+  "view_day": "Tag",
+  "view_list": "Liste",
+  "prev_period": "Zurück",
+  "next_period": "Weiter",
+  "day_none": "Keine Events",
+  "count": {
+    "one": "{count} Event",
+    "other": "{count} Events"
+  },
+  "until": "bis {time}",
+  "filter_hint": "Tippe auf ein Event, um es aus- oder einzublenden."
 }

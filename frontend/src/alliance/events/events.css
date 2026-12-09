@@ -1,9 +1,101 @@
+.ev { --ev: var(--muted); min-width: 0; }
 .ev-caption { margin: -6px 0 16px; }
 .ev-none { padding: 24px 0; text-align: center; }
+.ev-failed { margin: 0 0 16px; }
 
-.ev-next { border-color: var(--accent); margin-bottom: 20px; }
+/* ---------- the view switcher ---------- */
+
+.ev-head { margin-bottom: 12px; }
+.ev-seg {
+  display: inline-flex;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 3px;
+  gap: 2px;
+  max-width: 100%;
+  min-width: 0;
+}
+.ev-seg button {
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  min-height: 38px;
+  min-width: 0;
+  padding: 0 14px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ev-seg button:hover { color: var(--text); }
+.ev-seg button.on { background: var(--accent); color: var(--accent-text); font-weight: 600; }
+.ev-seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* ---------- next up ---------- */
+
+/* .card.ev-next: the card's own border is set in styles.css, which can load
+   after this file (it does in the probe). */
+.card.ev-next {
+  position: relative;
+  overflow: hidden;
+  border-color: var(--accent);
+  border-inline-start: 4px solid var(--ev);
+  margin-bottom: 16px;
+}
 .ev-label { color: var(--accent); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
 .ev-next-name { font-size: 20px; font-weight: 700; margin-top: 4px; overflow-wrap: break-word; }
+.ev-next-name { display: flex; align-items: center; gap: 9px; }
+.ev-next-name .ev-dot { width: 10px; height: 10px; }
+.ev-next-name .ev-ico { width: 28px; height: 28px; }
+
+/* The next event's own banner behind the card: the art on the far side, the
+   words on a dark wash on the near side. */
+.ev-next.art { min-height: 148px; }
+.ev-next-art {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.ev-next.art::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(to right, rgba(24, 24, 27, 0.92) 0%, rgba(24, 24, 27, 0.72) 50%, rgba(24, 24, 27, 0.25) 100%);
+}
+[dir="rtl"] .ev-next.art::before { background: linear-gradient(to left, rgba(24, 24, 27, 0.92) 0%, rgba(24, 24, 27, 0.72) 50%, rgba(24, 24, 27, 0.25) 100%); }
+.ev-next.art > :not(.ev-next-art) { position: relative; z-index: 2; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }
+.ev-next.art .ev-on { background: rgba(20, 40, 28, 0.85); text-shadow: none; }
+@media (min-width: 640px) {
+  /* Wide: the art takes the far part of the card and fades into it. */
+  .ev-next-art {
+    width: min(66%, 720px);
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 40%);
+    mask-image: linear-gradient(to right, transparent, #000 40%);
+  }
+  [dir="rtl"] .ev-next-art {
+    -webkit-mask-image: linear-gradient(to left, transparent, #000 40%);
+    mask-image: linear-gradient(to left, transparent, #000 40%);
+  }
+  .ev-next.art::before {
+    background: linear-gradient(to right, rgba(24, 24, 27, 0.6) 0%, rgba(24, 24, 27, 0.35) 45%, rgba(24, 24, 27, 0) 75%);
+  }
+  [dir="rtl"] .ev-next.art::before {
+    background: linear-gradient(to left, rgba(24, 24, 27, 0.6) 0%, rgba(24, 24, 27, 0.35) 45%, rgba(24, 24, 27, 0) 75%);
+  }
+}
+
+/* The game's icons. A square one is cut to a disc. */
+.ev-ico { flex: none; display: inline-block; object-fit: contain; vertical-align: middle; }
+.ev-ico.round { border-radius: 50%; object-fit: cover; }
 .ev-next-when { margin-top: 4px; font-variant-numeric: tabular-nums; }
 .ev-next-meta { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-top: 8px; font-size: 13px; }
 
@@ -21,8 +113,55 @@
 }
 .ev-soon { color: var(--accent); font-weight: 600; }
 
-.ev-day { margin-top: 18px; }
+/* ---------- the period bar ---------- */
+
+.ev-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 4px 0 12px; min-width: 0; }
+.ev-nav-btns { display: flex; gap: 6px; flex: none; }
+.ev-arrow { min-width: 44px; padding: 0; font-size: 22px; line-height: 1; }
+[dir="rtl"] .ev-arrow span { display: inline-block; transform: scaleX(-1); }
+.ev-period { margin: 0; font-size: 17px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+
+/* ---------- the legend, which is also the filter ---------- */
+
+.ev-legend { margin: 0 0 14px; min-width: 0; }
+.ev-legend-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ev-key {
+  display: inline-flex; align-items: center; gap: 7px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  min-height: 44px;
+  padding: 0 14px;
+  cursor: pointer;
+  max-width: 100%;
+  min-width: 0;
+}
+.ev-key:hover { border-color: var(--ev); }
+.ev-key:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ev-key.off { color: var(--muted); text-decoration: line-through; opacity: 0.6; }
+.ev-key.off .ev-dot { background: transparent; box-shadow: inset 0 0 0 2px var(--ev); }
+.ev-key .ev-ico { width: 22px; height: 22px; margin-inline-start: -5px; }
+.ev-key.off .ev-ico { filter: grayscale(1); opacity: 0.6; }
+.ev-legend-hint { margin: 6px 0 0; font-size: 12px; }
+/* On a phone the legend is one row that scrolls sideways, not five that push
+   the calendar off the screen. */
+@media (max-width: 719px) {
+  .ev-legend-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .ev-legend-chips::-webkit-scrollbar { display: none; }
+  .ev-key { flex: none; white-space: nowrap; }
+}
+.ev-dot { flex: none; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--ev); }
+
+/* ---------- agenda rows ---------- */
+
+.ev-day { margin-top: 18px; min-width: 0; }
 .ev-day h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.ev-day h3 .ev-date { font-weight: 400; }
+.ev-day.past h3 { opacity: 0.65; }
+.ev-empty { margin: 0; font-size: 13px; }
 .ev-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .ev-row {
   display: grid;
@@ -31,13 +170,211 @@
   align-items: start;
   background: var(--card);
   border: 1px solid var(--border);
+  border-inline-start: 4px solid var(--ev);
   border-radius: var(--radius);
   padding: 12px 14px;
   min-height: 44px;
+  min-width: 0;
 }
-.ev-row.on { border-color: rgba(74, 222, 128, 0.5); }
+.ev-row.on { border-color: rgba(74, 222, 128, 0.5); border-inline-start-color: var(--ev); box-shadow: 0 0 0 1px rgba(74, 222, 128, 0.25); }
+.ev-row.over { opacity: 0.6; }
 .ev-time { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 3.2em; }
 .ev-body { display: grid; gap: 3px; min-width: 0; }
 .ev-name { font-weight: 600; overflow-wrap: break-word; }
+.ev-name .ev-ico { width: 24px; height: 24px; margin: -3px 0 -3px; margin-inline-end: 7px; }
 .ev-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12.5px; }
 .ev-moved { color: var(--warn); }
+
+/* A week on a phone: every day, an empty one in a single line. */
+.ev-weeklist .ev-day { margin-top: 14px; }
+.ev-weeklist .ev-day:first-child { margin-top: 0; }
+.ev-weeklist .ev-day.empty h3 { margin: 0; }
+.ev-day-none { font-weight: 400; opacity: 0.8; }
+
+/* ---------- month ---------- */
+
+.ev-month { min-width: 0; }
+.ev-wdays, .ev-mgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.ev-wdays { margin-bottom: 4px; }
+.ev-wdays > span { text-align: center; font-size: 12px; font-weight: 600; color: var(--muted); min-width: 0; overflow: hidden; }
+.ev-wide { display: none; }
+
+.ev-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 5px 2px;
+  background: var(--card);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  overflow: hidden;
+}
+.ev-cell:hover { background: var(--card-hover); }
+.ev-cell:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ev-cell.out { background: transparent; }
+.ev-cell.out .ev-mnum { color: var(--muted); opacity: 0.6; }
+.ev-cell.past > * { opacity: 0.5; }
+.ev-cell.picked { border-color: var(--accent); }
+.ev-mnum {
+  display: inline-grid; place-items: center;
+  min-width: 24px; height: 24px; padding: 0 4px;
+  border-radius: 999px;
+  font-size: 13px; font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ev-cell.today .ev-mnum { background: var(--accent); color: var(--accent-text); }
+
+.ev-chips { display: none; }
+.ev-dots { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 3px; min-height: 9px; }
+.ev-dots .ev-dot { width: 7px; height: 7px; }
+.ev-dots .ev-dot.on { box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.7); }
+.ev-more { font-size: 10.5px; color: var(--muted); font-weight: 600; line-height: 1; }
+
+@media (min-width: 720px) {
+  .ev-wide { display: inline; }
+  .ev-narrow { display: none; }
+  .ev-cell { align-items: stretch; min-height: 104px; padding: 5px; }
+  .ev-mnum { align-self: flex-start; }
+  .ev-dots { display: none; }
+  .ev-chips { display: grid; gap: 2px; min-width: 0; }
+  .ev-chip {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 11.5px;
+    line-height: 1.5;
+    text-align: start;
+    padding: 0 5px;
+    border-radius: 4px;
+    border-inline-start: 3px solid var(--ev);
+    background: color-mix(in srgb, var(--ev) 18%, transparent);
+  }
+  .ev-chip b { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .ev-chip .ev-ico { width: 14px; height: 14px; margin-inline-end: 3px; vertical-align: -2px; }
+  .ev-chip.on { box-shadow: inset 0 0 0 1px var(--ok); }
+  .ev-chip.moved b { color: var(--warn); }
+  .ev-more { text-align: start; padding-inline-start: 5px; font-size: 11.5px; }
+}
+
+/* ---------- timeline (a week on a wide screen, a day) ---------- */
+
+.ev-tl {
+  --axis: 64px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  min-width: 0;
+}
+.ev-tl-heads, .ev-tl-body {
+  display: grid;
+  grid-template-columns: var(--axis) repeat(var(--cols), minmax(0, 1fr));
+}
+.ev-tl-heads { border-bottom: 1px solid var(--border); }
+.ev-tl-head {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 0;
+  min-height: 52px;
+  min-width: 0;
+  background: none;
+  border: 0;
+  border-inline-start: 1px solid rgba(82, 82, 91, 0.5);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.ev-tl-head b { font-size: 17px; color: var(--text); font-variant-numeric: tabular-nums; }
+.ev-tl-head:hover { background: var(--card-hover); }
+.ev-tl-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ev-tl-head.past { opacity: 0.55; }
+.ev-tl-head.today b {
+  background: var(--accent); color: var(--accent-text);
+  border-radius: 999px; padding: 0 8px;
+}
+.ev-tl-scroll { max-height: min(78vh, 780px); overflow-y: auto; overscroll-behavior: contain; }
+.ev-tl-body {
+  position: relative;
+  /* An hour line every --hour. */
+  background-image: linear-gradient(to bottom, rgba(82, 82, 91, 0.45) 1px, transparent 1px);
+  background-size: 100% var(--hour);
+}
+.ev-tl-axis { position: relative; }
+.ev-tl-axis span {
+  position: absolute;
+  inset-inline-end: 6px;
+  transform: translateY(-50%);
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  background: var(--card);
+  padding: 0 2px;
+}
+.ev-tl-col { position: relative; min-width: 0; overflow: hidden; border-inline-start: 1px solid rgba(82, 82, 91, 0.5); }
+.ev-tl-col.past { background: rgba(24, 24, 27, 0.35); }
+.ev-tl-col.today { background: rgba(251, 191, 36, 0.04); }
+
+.ev-block {
+  position: absolute;
+  display: block;
+  overflow: hidden;
+  padding: 3px 6px;
+  border: 0;
+  border-inline-start: 3px solid var(--ev);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ev) 24%, var(--card));
+  color: var(--text);
+  font: inherit;
+  font-size: 11.5px;
+  line-height: 1.3;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: default;
+}
+/* The now-line crosses a block's color but passes under its words. */
+.ev-block > * { position: relative; z-index: 3; }
+button.ev-block { cursor: pointer; }
+button.ev-block:hover { background: color-mix(in srgb, var(--ev) 36%, var(--card)); }
+.ev-block:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; z-index: 3; }
+.ev-block b { font-variant-numeric: tabular-nums; }
+.ev-block .ev-ico { width: 16px; height: 16px; margin-inline-end: 4px; vertical-align: -3px; }
+.ev-tl:not(:has(.ev-tl-heads)) .ev-block:not(.short) .ev-ico { width: 20px; height: 20px; vertical-align: -5px; }
+.ev-block.short { white-space: nowrap; text-overflow: ellipsis; padding-block: 0; line-height: 24px; }
+.ev-block.over { opacity: 0.6; }
+.ev-block.on { box-shadow: inset 0 0 0 1px var(--ok); }
+.ev-block.moved b { color: var(--warn); }
+.ev-block.clipped { border-bottom-left-radius: 0; border-bottom-right-radius: 0; mask-image: linear-gradient(to bottom, #000 75%, transparent); }
+
+/* The time it is now, on today's column. */
+.ev-now {
+  position: absolute;
+  inset-inline: 0;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--bad);
+  z-index: 2;
+  pointer-events: none;
+}
+.ev-now::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: -4px;
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  background: var(--bad);
+}
+
+/* A day: the timeline, then the details; beside each other when there is room. */
+.ev-dayview { display: grid; gap: 14px; min-width: 0; }
+.ev-dayview.wide { grid-template-columns: minmax(0, 1fr) minmax(0, 380px); align-items: start; }
+

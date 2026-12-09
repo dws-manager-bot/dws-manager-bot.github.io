@@ -5,8 +5,8 @@
  * provider (as in the probe and in tests) a page is in English, in UTC.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { detectedZone, isZone } from '../lib/zones.js'
-import { english, loadMessages, saveLanguage, saveZone, savedLanguage, savedZone } from './catalogs.js'
+import { SERVER_ZONE, isZone } from '../lib/zones.js'
+import { english, loadMessages, saveLanguage, saveLocalZone, saveZone, savedLanguage, savedZone } from './catalogs.js'
 import { fromTag, pickLanguage } from './detect.js'
 import { languageOf } from './languages.js'
 import { translator } from './translate.js'
@@ -48,9 +48,12 @@ export function startingLanguage({
   return lang
 }
 
+/** The zone the page opens in: the member's own pick, else game server time
+ *  (the R5's call, 2026-12-09: the alliance plans in ST, so that is what a
+ *  member sees until they choose otherwise in the picker). */
 export function startingZone() {
   const saved = savedZone()
-  return saved && isZone(saved) ? saved : detectedZone()
+  return saved && isZone(saved) ? saved : SERVER_ZONE
 }
 
 export function I18nProvider({ children }) {
@@ -70,6 +73,7 @@ export function I18nProvider({ children }) {
     if (!isZone(zone)) return
     setPrefs((p) => ({ ...p, zone }))
     saveZone(zone)
+    if (zone !== SERVER_ZONE) saveLocalZone(zone)
   }, [])
 
   // English shows while the reader's own language is fetched.

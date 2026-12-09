@@ -29,7 +29,8 @@ export function usePath() {
    before signing in is kept for the moment they return. */
 export function rememberReturn() {
   try {
-    sessionStorage.setItem(RETURN_KEY, window.location.pathname)
+    // The query too: /events?view=week&date=… names a week, not just the page.
+    sessionStorage.setItem(RETURN_KEY, window.location.pathname + window.location.search)
   } catch {
     // Private windows can refuse storage; the root is a fine place to land.
   }

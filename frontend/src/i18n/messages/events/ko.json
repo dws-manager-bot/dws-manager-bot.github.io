@@ -1,5 +1,5 @@
 {
-  "title": "예정된 이벤트",
+  "title": "이벤트",
   "caption": "앞으로 {days}일간의 연맹 이벤트입니다.",
   "zone": "시간은 {zone} 기준입니다.",
   "next": "다음 이벤트",
@@ -10,5 +10,18 @@
   "server_at": "서버 시간 {time}",
   "moved": "일정 변경",
   "failed": "이벤트를 불러오지 못했습니다.",
-  "retry": "다시 시도"
+  "retry": "다시 시도",
+  "view_label": "보기 방식",
+  "view_month": "월",
+  "view_week": "주",
+  "view_day": "일",
+  "view_list": "목록",
+  "prev_period": "이전",
+  "next_period": "다음",
+  "day_none": "이벤트 없음",
+  "count": {
+    "other": "이벤트 {count}개"
+  },
+  "until": "{time}까지",
+  "filter_hint": "이벤트를 탭하면 숨기거나 다시 표시합니다."
 }

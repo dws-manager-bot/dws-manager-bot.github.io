@@ -1,5 +1,5 @@
 {
-  "title": "Próximos eventos",
+  "title": "Eventos",
   "caption": "Eventos da aliança dos próximos {days} dias.",
   "zone": "Horários em {zone}.",
   "next": "Próximo evento",
@@ -10,5 +10,20 @@
   "server_at": "{time} horário do servidor",
   "moved": "Remarcado",
   "failed": "Não foi possível carregar os eventos.",
-  "retry": "Tentar de novo"
+  "retry": "Tentar de novo",
+  "view_label": "Visualização",
+  "view_month": "Mês",
+  "view_week": "Semana",
+  "view_day": "Dia",
+  "view_list": "Lista",
+  "prev_period": "Anterior",
+  "next_period": "Próximo",
+  "day_none": "Nenhum evento",
+  "count": {
+    "one": "{count} evento",
+    "many": "{count} de eventos",
+    "other": "{count} eventos"
+  },
+  "until": "até {time}",
+  "filter_hint": "Toque em um evento para ocultá-lo ou mostrá-lo."
 }

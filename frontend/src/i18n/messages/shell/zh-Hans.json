@@ -15,7 +15,8 @@
     "open": "语言和时区",
     "language": "语言",
     "zone": "时区",
-    "server_time": "服务器时间 (UTC−2)"
+    "server_time": "服务器时间 (UTC−2)",
+    "zone_toggle": "在服务器时间和你的时间之间切换"
   },
   "zone_groups": {
     "common": "常用",

@@ -294,15 +294,77 @@ const giftAccounts = [
 ]
 const giftRunning = new URLSearchParams(location.search).get('giftrun') === '1'
 
+/* The members' Events page: the alliance's real calendar as of December 2026,
+   built from the rules the way the API resolves them. Frankenstein Round 1
+   every 3 days at 22:00 KST; Round 2 every 3 days at 23:00 / 19:00 ST by turns;
+   Core Embers and Temple Strife on fixed dates at 12:00 ST; BGB and Alliance
+   Duel on two Saturdays, so one day holds six. Temple Strife on the 19th was
+   moved a day, and whichever Core Embers run is nearest is on right now.
+   `&legacy=1` answers as an API from before the calendar: 422 past 31 days.
+   `&next=<key>` makes that event the next one instead (40 minutes off), to see
+   the Next Event card with each event's art, or with none. */
+const DAY = 86_400_000
+const H = 3_600_000
+const utc = (y, m, d, h = 0, min = 0) => Date.UTC(y, m - 1, d, h, min)
+function calendarFixture() {
+  const out = []
+  const add = (event_id, key, name, at, duration_minutes, extra = {}) =>
+    out.push({ event_id, key, name, starts_at: new Date(at).toISOString(), duration_minutes, moved: false, note: null, ...extra })
+  const from = utc(2026, 10, 1)
+  const to = utc(2027, 3, 1)
+  // Round 1: 22:00 KST = 13:00 UTC, from 5 Sep.
+  for (let t = utc(2026, 9, 5, 13); t < to; t += 3 * DAY) if (t >= from) add(1, 'frankenstein-round1', 'Frankenstein Round 1', t, 42)
+  // Round 2: 23:00 ST (01:00 UTC next day) and 19:00 ST (21:00 UTC) by turns, from 13 Nov.
+  for (let i = 0, d = utc(2026, 11, 13); d < to; i += 1, d += 3 * DAY) {
+    add(2, 'frankenstein-round2', 'Frankenstein Round 2', i % 2 ? d + 21 * H : d + DAY + H, 42)
+  }
+  // Core Embers, 12:00 ST = 14:00 UTC; the one nearest now is moved onto now.
+  const embers = ['2026-11-25', '2026-12-02', '2026-12-09', '2026-12-16', '2026-12-23', '2026-12-30', '2027-01-06']
+    .map((d) => Date.parse(`${d}T14:00:00Z`))
+  const nearest = embers.reduce((a, b) => (Math.abs(b - now) < Math.abs(a - now) ? b : a))
+  const nextKey = new URLSearchParams(location.search).get('next')
+  for (const t of embers) add(3, 'core-embers', 'Core Embers', t === nearest && !nextKey ? now - 15 * 60_000 : t, 60)
+  // Capital Clash on two Sundays, 12:00 ST.
+  for (const d of ['2026-12-13', '2026-12-27']) add(11, 'capital-clash', 'Capital Clash', Date.parse(`${d}T14:00:00Z`), 180)
+  // Temple Strife, 12:00 ST, two hours; the 19th moved to the 20th.
+  for (const d of ['2026-11-28', '2026-12-05', '2026-12-19', '2027-01-02']) {
+    const t = Date.parse(`${d}T14:00:00Z`)
+    if (d === '2026-12-19') add(4, 'temple-strife', 'Temple Strife', t + DAY, 120, { moved: true, note: 'Server maintenance on the 19th' })
+    else add(4, 'temple-strife', 'Temple Strife', t, 120)
+  }
+  // A crowded Saturday: BGB both teams and the Duel on top of the rest.
+  for (const d of ['2026-12-12', '2026-12-26']) {
+    const t = Date.parse(`${d}T00:00:00Z`)
+    add(5, 'blackgold-battlefield-team-a', 'BlackGold Battlefield Team A', t + 12 * H, 60)
+    add(6, 'blackgold-battlefield-team-b', 'BlackGold Battlefield Team B', t + 12 * H + 30 * 60_000, 60)
+    add(7, 'alliance-duel', 'Alliance Duel', t + 11 * H, 90)
+    add(8, 'kill-day', 'Kill Day', t + 22 * H + 30 * 60_000, 120)
+  }
+  // And the 26th busier still: eight in one day.
+  add(9, 'world-boss', 'World Boss', Date.parse('2026-12-26T12:15:00Z'), 30)
+  add(10, 'rally-practice', 'Rally practice', Date.parse('2026-12-26T03:00:00Z'), 45)
+  if (nextKey) {
+    const like = out.find((o) => o.key === nextKey)
+    if (like) out.push({ ...like, starts_at: new Date(now + 40 * 60_000).toISOString(), moved: false, note: null })
+  }
+  return out.sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))
+}
+function upcomingFixture(days, start) {
+  if (new URLSearchParams(location.search).get('legacy') === '1' && days > 31) {
+    return Promise.reject(Object.assign(new Error('days: Input should be less than or equal to 31'), { status: 422 }))
+  }
+  const opens = start ? Date.parse(start) : now
+  const closes = opens + days * DAY
+  return ok(calendarFixture().filter((o) => {
+    const at = Date.parse(o.starts_at)
+    return at + o.duration_minutes * 60_000 > opens && at <= closes
+  }))
+}
+
 export const api = {
   listAnnouncements: () => ok(rows),
   listEvents: () => ok(events),
-  upcomingEvents: () => ok([
-    { event_id: 1, key: 'frankenstein-round1', name: 'Frankenstein Round 1', starts_at: iso(-20), duration_minutes: 60, moved: false },
-    { event_id: 2, key: 'blackgold-battlefield-team-a', name: 'BlackGold Battlefield Team A', starts_at: iso(60 * 5), duration_minutes: 90, moved: false },
-    { event_id: 3, key: 'strife-pass-conquest', name: 'Strife Pass Conquest', starts_at: iso(60 * 30), duration_minutes: 60, moved: true, note: 'clashes with SvS' },
-    { event_id: 1, key: 'frankenstein-round1', name: 'Frankenstein Round 1', starts_at: iso(60 * 72), duration_minutes: 60, moved: false },
-  ]),
+  upcomingEvents: (days = 14, start = null) => upcomingFixture(days, start),
   channels: () => ok(channels),
   createAnnouncement: (p) => ok({ ...p, id: 99 }),
   updateAnnouncement: (id, p) => ok({ ...p, id }),

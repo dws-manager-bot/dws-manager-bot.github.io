@@ -44,3 +44,6 @@ export const savedLanguage = () => read('pou.lang')
 export const saveLanguage = (code) => write('pou.lang', code)
 export const savedZone = () => read('pou.zone')
 export const saveZone = (zone) => write('pou.zone', zone)
+/** The last zone picked that is not server time: what the header toggle flips back to. */
+export const savedLocalZone = () => read('pou.zone.local')
+export const saveLocalZone = (zone) => write('pou.zone.local', zone)

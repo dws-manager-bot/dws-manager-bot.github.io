@@ -15,7 +15,8 @@
     "open": "언어와 시간대",
     "language": "언어",
     "zone": "시간대",
-    "server_time": "서버 시간 (UTC−2)"
+    "server_time": "서버 시간 (UTC−2)",
+    "zone_toggle": "서버 시간과 내 시간 전환"
   },
   "zone_groups": {
     "common": "자주 쓰는 지역",

@@ -15,7 +15,8 @@
     "open": "言語とタイムゾーン",
     "language": "言語",
     "zone": "タイムゾーン",
-    "server_time": "サーバー時間 (UTC−2)"
+    "server_time": "サーバー時間 (UTC−2)",
+    "zone_toggle": "サーバー時間と自分の時間を切り替え"
   },
   "zone_groups": {
     "common": "よく使う地域",

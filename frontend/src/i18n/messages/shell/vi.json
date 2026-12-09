@@ -15,7 +15,8 @@
     "open": "Ngôn ngữ và múi giờ",
     "language": "Ngôn ngữ",
     "zone": "Múi giờ",
-    "server_time": "Giờ máy chủ (UTC−2)"
+    "server_time": "Giờ máy chủ (UTC−2)",
+    "zone_toggle": "Chuyển giữa giờ máy chủ và giờ của bạn"
   },
   "zone_groups": {
     "common": "Thường dùng",
