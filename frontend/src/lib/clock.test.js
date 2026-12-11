@@ -63,8 +63,14 @@ describe('formatAt', () => {
     // Arabic digits are the locale's own choice; ask for Latin ones to compare.
     const loc = locale === 'ar' ? 'ar-u-nu-latn' : locale
     expect(plain(formatAt(AFTERNOON, HM, { locale: loc, clock: '24' }))).toBe(h24)
-    expect(plain(formatAt(AFTERNOON, HM, { locale: loc, clock: '12' }))).toBe(h12)
-    expect(plain(formatAt(MIDNIGHT, HM, { locale: loc, clock: '12' }))).toBe(midnight12)
+    // The AM/PM word comes from the engine's locale data, and older data writes
+    // plain "PM" where newer writes "오후" (Node 20 in CI against a newer Mac).
+    // Either is a 12-hour clock: accept the word this engine knows, or the one listed.
+    const ownWord = (instant) => plain(new Intl.DateTimeFormat(loc, { ...HM, hour: 'numeric', hourCycle: 'h12' }).format(instant))
+    expect([h12, ownWord(AFTERNOON)]).toContain(plain(formatAt(AFTERNOON, HM, { locale: loc, clock: '12' })))
+    expect([midnight12, ownWord(MIDNIGHT)]).toContain(plain(formatAt(MIDNIGHT, HM, { locale: loc, clock: '12' })))
+    expect(plain(formatAt(AFTERNOON, HM, { locale: loc, clock: '12' }))).toMatch(/(^|\D)1:05(\D|$)/)
+    expect(plain(formatAt(MIDNIGHT, HM, { locale: loc, clock: '12' }))).toMatch(/(^|\D)12:05(\D|$)/)
   })
 
   it('writes midnight as 00, never 24, on a 24-hour clock', () => {
