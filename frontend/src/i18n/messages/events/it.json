@@ -25,5 +25,20 @@
     "other": "{count} eventi"
   },
   "until": "fino alle {time}",
-  "filter_hint": "Tocca un evento per nasconderlo o mostrarlo."
+  "filter_hint": "Tocca un evento per nasconderlo o mostrarlo.",
+  "share_open": "Condividi come immagine",
+  "share_title": "Questa settimana in un'immagine",
+  "share_hint": "Salvala, poi pubblicala nella chat del gioco.",
+  "share_save": "Salva immagine",
+  "share_send": "Condividi",
+  "share_close": "Chiudi",
+  "share_drawing": "Creazione dell'immagine…",
+  "share_failed": "Impossibile creare l'immagine.",
+  "share_hidden": "Gli eventi nascosti non sono nell'immagine.",
+  "image_title": "Eventi della settimana",
+  "share_options": "Opzioni immagine",
+  "share_empty": "Giorni senza eventi",
+  "share_show": "Mostra",
+  "share_hide": "Nascondi",
+  "week_none": "Nessun evento questa settimana"
 }

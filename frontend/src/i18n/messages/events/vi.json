@@ -23,5 +23,20 @@
     "other": "{count} sự kiện"
   },
   "until": "đến {time}",
-  "filter_hint": "Chạm vào một sự kiện để ẩn hoặc hiện."
+  "filter_hint": "Chạm vào một sự kiện để ẩn hoặc hiện.",
+  "share_open": "Chia sẻ dạng ảnh",
+  "share_title": "Tuần này dạng ảnh",
+  "share_hint": "Lưu ảnh rồi đăng vào kênh chat trong game.",
+  "share_save": "Lưu ảnh",
+  "share_send": "Chia sẻ",
+  "share_close": "Đóng",
+  "share_drawing": "Đang vẽ ảnh…",
+  "share_failed": "Không vẽ được ảnh.",
+  "share_hidden": "Sự kiện bạn đã ẩn không có trong ảnh.",
+  "image_title": "Sự kiện trong tuần",
+  "share_options": "Tùy chọn ảnh",
+  "share_empty": "Ngày không có sự kiện",
+  "share_show": "Hiện",
+  "share_hide": "Ẩn",
+  "week_none": "Tuần này không có sự kiện"
 }

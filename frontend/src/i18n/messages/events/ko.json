@@ -23,5 +23,20 @@
     "other": "이벤트 {count}개"
   },
   "until": "{time}까지",
-  "filter_hint": "이벤트를 탭하면 숨기거나 다시 표시합니다."
+  "filter_hint": "이벤트를 탭하면 숨기거나 다시 표시합니다.",
+  "share_open": "이미지로 공유",
+  "share_title": "이번 주 이미지",
+  "share_hint": "저장한 뒤 게임 채팅에 올리세요.",
+  "share_save": "이미지 저장",
+  "share_send": "공유",
+  "share_close": "닫기",
+  "share_drawing": "이미지를 그리는 중…",
+  "share_failed": "이미지를 그리지 못했습니다.",
+  "share_hidden": "숨긴 이벤트는 이미지에 들어가지 않습니다.",
+  "image_title": "주간 이벤트",
+  "share_options": "이미지 옵션",
+  "share_empty": "이벤트 없는 날",
+  "share_show": "표시",
+  "share_hide": "숨기기",
+  "week_none": "이번 주에는 이벤트가 없습니다"
 }

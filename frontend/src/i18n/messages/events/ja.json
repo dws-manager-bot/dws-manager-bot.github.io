@@ -23,5 +23,20 @@
     "other": "{count}件のイベント"
   },
   "until": "{time}まで",
-  "filter_hint": "イベントをタップすると表示／非表示を切り替えます。"
+  "filter_hint": "イベントをタップすると表示／非表示を切り替えます。",
+  "share_open": "画像で共有",
+  "share_title": "今週を画像に",
+  "share_hint": "保存して、ゲームのチャットに投稿してください。",
+  "share_save": "画像を保存",
+  "share_send": "共有",
+  "share_close": "閉じる",
+  "share_drawing": "画像を作成中…",
+  "share_failed": "画像を作成できませんでした。",
+  "share_hidden": "非表示にしたイベントは画像に含まれません。",
+  "image_title": "週間イベント",
+  "share_options": "画像の設定",
+  "share_empty": "イベントのない日",
+  "share_show": "表示",
+  "share_hide": "非表示",
+  "week_none": "今週はイベントがありません"
 }

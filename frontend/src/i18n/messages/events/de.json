@@ -24,5 +24,20 @@
     "other": "{count} Events"
   },
   "until": "bis {time}",
-  "filter_hint": "Tippe auf ein Event, um es aus- oder einzublenden."
+  "filter_hint": "Tippe auf ein Event, um es aus- oder einzublenden.",
+  "share_open": "Als Bild teilen",
+  "share_title": "Diese Woche als Bild",
+  "share_hint": "Speichern und dann im Spiel-Chat posten.",
+  "share_save": "Bild speichern",
+  "share_send": "Teilen",
+  "share_close": "Schließen",
+  "share_drawing": "Bild wird erstellt…",
+  "share_failed": "Das Bild konnte nicht erstellt werden.",
+  "share_hidden": "Ausgeblendete Events sind nicht im Bild.",
+  "image_title": "Events der Woche",
+  "share_options": "Bildoptionen",
+  "share_empty": "Tage ohne Events",
+  "share_show": "Anzeigen",
+  "share_hide": "Ausblenden",
+  "week_none": "Diese Woche keine Events"
 }

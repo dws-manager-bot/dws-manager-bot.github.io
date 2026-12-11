@@ -23,5 +23,20 @@
     "other": "{count} event"
   },
   "until": "sampai {time}",
-  "filter_hint": "Ketuk event untuk menyembunyikan atau menampilkannya."
+  "filter_hint": "Ketuk event untuk menyembunyikan atau menampilkannya.",
+  "share_open": "Bagikan sebagai gambar",
+  "share_title": "Minggu ini sebagai gambar",
+  "share_hint": "Simpan, lalu kirim ke chat game.",
+  "share_save": "Simpan gambar",
+  "share_send": "Bagikan",
+  "share_close": "Tutup",
+  "share_drawing": "Menggambar…",
+  "share_failed": "Gambar tidak bisa dibuat.",
+  "share_hidden": "Event yang kamu sembunyikan tidak ada di gambar.",
+  "image_title": "Event Mingguan",
+  "share_options": "Opsi gambar",
+  "share_empty": "Hari tanpa event",
+  "share_show": "Tampilkan",
+  "share_hide": "Sembunyikan",
+  "week_none": "Tidak ada event minggu ini"
 }

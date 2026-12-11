@@ -17,6 +17,8 @@ import {
 } from './calendar.js'
 import { artFor } from './art.js'
 import { byDay, dayIn, daysBetween, duration, endsAt, isOn, startsIn } from './schedule.js'
+import ShareWeek from './ShareWeek.jsx'
+import { localZone } from '../../components/Prefs.jsx'
 import './events.css'
 
 const DAYS = 14
@@ -79,6 +81,15 @@ function Icon({ event, size, className }) {
   )
 }
 
+/** A picture frame, for the button that makes one. */
+const ImageGlyph = () => (
+  <svg className="ev-share-ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+    <rect x="3" y="4" width="18" height="16" rx="2.5" fill="none" stroke="currentColor" strokeWidth="2" />
+    <circle cx="9" cy="10" r="2" fill="currentColor" />
+    <path d="M4 18l5.5-5.5 3.5 3.5 2.5-2.5L20 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+  </svg>
+)
+
 /** The icon where there is one, else the event's colored dot. */
 const Mark = ({ event, size }) => (artFor(event) ? <Icon event={event} size={size} /> : <i className="ev-dot" aria-hidden="true" />)
 
@@ -96,7 +107,7 @@ function useMedia(query) {
 }
 
 export default function Events() {
-  const { t, time, zone, locale, dir, hour12 } = useI18n()
+  const { t, time, zone, locale, dir, hour12, lang } = useI18n()
   const [now, setNow] = useState(() => Date.now())
   const [{ view, date }, setNav] = useState(() => readView(window.location.search, stored(VIEW_KEY)))
   const [hidden, setHidden] = useState(savedHidden)
@@ -274,6 +285,16 @@ export default function Events() {
 
   const loading = span.items === null && !span.failed
 
+  /* The week on screen as a picture for the game's chat, starting in the
+     reader's language, zone and clock, without the events they hid. The
+     sheet can ask for the same week in the other zone it offers. */
+  const [sharing, setSharing] = useState(false)
+  const zoneName = zone === SERVER_ZONE ? t('shell.prefs.server_time') : zoneLabel(zone)
+  const canShare = view === 'week' && span.items !== null
+  const notHidden = useCallback((list) => (list ?? []).filter((item) => !hidden.has(item.key)), [hidden])
+  const shareItems = useMemo(() => notHidden(span.items), [notHidden, span.items])
+  const fetchWeek = useCallback((z) => api.upcomingEvents(8, startOfDay(week[0], z)), [week])
+
   return (
     <div className="ev" data-clock={hour12 ? '12' : '24'}>
       <div className="page-head ev-head">
@@ -288,7 +309,7 @@ export default function Events() {
       </div>
       <p className="muted small ev-caption">
         {view === 'list' && `${t('events.caption', { days: DAYS })} `}
-        {t('events.zone', { zone: zone === SERVER_ZONE ? t('shell.prefs.server_time') : zoneLabel(zone) })}
+        {t('events.zone', { zone: zoneName })}
       </p>
 
       {(failed || span.failed) && (
@@ -340,6 +361,12 @@ export default function Events() {
           </div>
           <h3 className="ev-period" aria-live="polite">{period}</h3>
           {loading && <span className="muted small">{t('shell.loading')}</span>}
+          {canShare && (
+            <button type="button" className="btn ev-share" onClick={() => setSharing(true)}>
+              <ImageGlyph />
+              {t('events.share_open')}
+            </button>
+          )}
         </div>
       )}
 
@@ -371,6 +398,22 @@ export default function Events() {
         ? <Timeline dates={week} days={days} ctx={ctx} hourPx={32} onOpenDay={openDay} />
         : <WeekList dates={week} days={days} ctx={ctx} />)}
       {view === 'day' && <DayView day={anchor} items={days.get(anchor) ?? []} ctx={ctx} wide={wide} />}
+      {sharing && canShare && (
+        <ShareWeek
+          dates={week}
+          items={shareItems}
+          pageZone={zone}
+          localZone={localZone()}
+          fetchWeek={fetchWeek}
+          shown={notHidden}
+          color={color}
+          lang={lang}
+          clock={hour12 ? '12' : '24'}
+          hiddenNote={hidden.size > 0}
+          t={t}
+          onClose={() => setSharing(false)}
+        />
+      )}
       {view === 'list' && (
         <>
           {!upcoming && !failed && <p className="muted">{t('shell.loading')}</p>}

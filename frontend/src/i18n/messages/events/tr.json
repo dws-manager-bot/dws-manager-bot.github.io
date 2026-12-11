@@ -24,5 +24,20 @@
     "other": "{count} etkinlik"
   },
   "until": "{time} saatine kadar",
-  "filter_hint": "Gizlemek veya göstermek için bir etkinliğe dokunun."
+  "filter_hint": "Gizlemek veya göstermek için bir etkinliğe dokunun.",
+  "share_open": "Görsel olarak paylaş",
+  "share_title": "Bu hafta görsel olarak",
+  "share_hint": "Kaydedin, sonra oyun sohbetinde paylaşın.",
+  "share_save": "Görseli kaydet",
+  "share_send": "Paylaş",
+  "share_close": "Kapat",
+  "share_drawing": "Görsel hazırlanıyor…",
+  "share_failed": "Görsel hazırlanamadı.",
+  "share_hidden": "Gizlediğiniz etkinlikler görselde yer almaz.",
+  "image_title": "Haftalık Etkinlikler",
+  "share_options": "Görsel seçenekleri",
+  "share_empty": "Etkinliksiz günler",
+  "share_show": "Göster",
+  "share_hide": "Gizle",
+  "week_none": "Bu hafta etkinlik yok"
 }

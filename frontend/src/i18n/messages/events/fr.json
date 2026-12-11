@@ -25,5 +25,20 @@
     "other": "{count} événements"
   },
   "until": "jusqu’à {time}",
-  "filter_hint": "Touchez un événement pour le masquer ou l’afficher."
+  "filter_hint": "Touchez un événement pour le masquer ou l’afficher.",
+  "share_open": "Partager en image",
+  "share_title": "Cette semaine en image",
+  "share_hint": "Enregistrez-la, puis publiez-la dans le chat du jeu.",
+  "share_save": "Enregistrer l'image",
+  "share_send": "Partager",
+  "share_close": "Fermer",
+  "share_drawing": "Création de l'image…",
+  "share_failed": "Impossible de créer l'image.",
+  "share_hidden": "Les événements masqués ne figurent pas sur l'image.",
+  "image_title": "Événements de la semaine",
+  "share_options": "Options de l'image",
+  "share_empty": "Jours sans événement",
+  "share_show": "Afficher",
+  "share_hide": "Masquer",
+  "week_none": "Aucun événement cette semaine"
 }

@@ -24,5 +24,20 @@
     "other": "{count} events"
   },
   "until": "until {time}",
-  "filter_hint": "Tap an event to hide or show it."
+  "filter_hint": "Tap an event to hide or show it.",
+  "share_open": "Share as image",
+  "share_title": "This week as an image",
+  "share_hint": "Save it, then post it in the game's chat.",
+  "share_save": "Save image",
+  "share_send": "Share",
+  "share_close": "Close",
+  "share_drawing": "Drawing the image…",
+  "share_failed": "Could not draw the image.",
+  "share_hidden": "Events you hid are not in the image.",
+  "image_title": "Weekly Events",
+  "share_options": "Image options",
+  "share_empty": "Empty days",
+  "share_show": "Show",
+  "share_hide": "Hide",
+  "week_none": "No events this week"
 }

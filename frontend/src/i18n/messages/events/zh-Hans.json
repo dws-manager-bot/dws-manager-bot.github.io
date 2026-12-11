@@ -23,5 +23,20 @@
     "other": "{count} 个活动"
   },
   "until": "至 {time}",
-  "filter_hint": "点按活动即可隐藏或显示。"
+  "filter_hint": "点按活动即可隐藏或显示。",
+  "share_open": "分享为图片",
+  "share_title": "本周图片",
+  "share_hint": "保存后发到游戏聊天里。",
+  "share_save": "保存图片",
+  "share_send": "分享",
+  "share_close": "关闭",
+  "share_drawing": "正在生成图片…",
+  "share_failed": "无法生成图片。",
+  "share_hidden": "已隐藏的活动不会出现在图片中。",
+  "image_title": "每周活动",
+  "share_options": "图片选项",
+  "share_empty": "没有活动的日子",
+  "share_show": "显示",
+  "share_hide": "隐藏",
+  "week_none": "本周没有活动"
 }

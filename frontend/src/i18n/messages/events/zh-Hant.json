@@ -23,5 +23,20 @@
     "other": "{count} 個活動"
   },
   "until": "至 {time}",
-  "filter_hint": "點按活動即可隱藏或顯示。"
+  "filter_hint": "點按活動即可隱藏或顯示。",
+  "share_open": "分享為圖片",
+  "share_title": "本週圖片",
+  "share_hint": "儲存後發到遊戲聊天裡。",
+  "share_save": "儲存圖片",
+  "share_send": "分享",
+  "share_close": "關閉",
+  "share_drawing": "正在產生圖片…",
+  "share_failed": "無法產生圖片。",
+  "share_hidden": "已隱藏的活動不會出現在圖片中。",
+  "image_title": "每週活動",
+  "share_options": "圖片選項",
+  "share_empty": "沒有活動的日子",
+  "share_show": "顯示",
+  "share_hide": "隱藏",
+  "week_none": "本週沒有活動"
 }
