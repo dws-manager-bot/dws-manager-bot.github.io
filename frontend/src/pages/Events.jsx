@@ -12,15 +12,16 @@ import ListSection from '../components/ListSection.jsx'
 import EditorPanel from '../components/EditorPanel.jsx'
 import { copyKey, copyName, groupRows } from '../lib/grouping.js'
 import { REPEATS, startTimesText } from '../lib/schedule.js'
+import { formatAt } from '../lib/clock.js'
+import TimeInput from '../components/TimeInput.jsx'
 
 // Weekday names in the viewer's language; the indices stay 0 = Monday, which
 // is what the API stores.
 /** Matches the announcement cards: no seconds, no year, weekday included. */
-const fmtWhen = (iso) =>
-  new Intl.DateTimeFormat(undefined, {
-    weekday: 'short', day: 'numeric', month: 'short',
-    hour: '2-digit', minute: '2-digit',
-  }).format(new Date(iso))
+const fmtWhen = (iso) => formatAt(iso, {
+  weekday: 'short', day: 'numeric', month: 'short',
+  hour: '2-digit', minute: '2-digit',
+})
 
 const DAYS = (() => {
   const f = new Intl.DateTimeFormat(undefined, { weekday: 'short' })
@@ -261,7 +262,7 @@ export default function Events() {
 
               <label>
                 Start time
-                <input type="time" value={form.start_time ?? ''} onChange={set('start_time')} />
+                <TimeInput label="Start time" value={form.start_time ?? ''} onChange={(v) => setForm((f) => ({ ...f, start_time: v }))} />
               </label>
 
               {form.schedule_type === 'weekly' && (
@@ -305,9 +306,9 @@ export default function Events() {
                     <div className="time-list">
                       {form.alternate_times.map((time, i) => (
                         <div className="time-item" key={i}>
-                          <input
-                            type="time" value={time} aria-label={`Turn ${i + 2} start time`}
-                            onChange={(e) => setAlternate(i, e.target.value)}
+                          <TimeInput
+                            value={time} label={`Turn ${i + 2} start time`}
+                            onChange={(v) => setAlternate(i, v)}
                           />
                           <button type="button" className="btn" onClick={() => dropAlternate(i)} aria-label="Remove this time">×</button>
                         </div>
@@ -376,9 +377,9 @@ export default function Events() {
                           </option>
                         ))}
                       </select>
-                      <input
-                        type="time" value={time} aria-label={`Start time on ${DAYS[day]}`}
-                        onChange={(e) => setRule(i, 1, e.target.value)}
+                      <TimeInput
+                        value={time} label={`Start time on ${DAYS[day]}`}
+                        onChange={(v) => setRule(i, 1, v)}
                       />
                       <button type="button" className="btn" onClick={() => dropRule(i)} aria-label="Remove this rule">×</button>
                     </div>

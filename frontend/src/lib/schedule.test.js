@@ -20,4 +20,9 @@ describe('startTimesText', () => {
     const ev = { schedule_type: 'weekly', start_time: '20:30', alternate_times: ['10:00'] }
     expect(startTimesText(ev, DAYS)).toBe('20:30')
   })
+
+  it('writes the times on a 12-hour clock when that is the pick', () => {
+    const ev = { schedule_type: 'rotation', start_time: '00:00', alternate_times: ['12:00'], weekday_times: { 6: '19:30' } }
+    expect(startTimesText(ev, DAYS, '12').replace(/\s/g, ' ')).toBe('12:00 AM ⇄ 12:00 PM · Sun 7:30 PM')
+  })
 })

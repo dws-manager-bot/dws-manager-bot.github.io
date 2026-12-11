@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api.js'
 import Banner from '../components/Banner.jsx'
+import { formatAt } from '../lib/clock.js'
 
 /**
  * Who changed what. Reads the audit log the API has written since the first
  * release, so it covers changes made long before this page existed.
  */
 
-const fmtWhen = (iso) =>
-  new Intl.DateTimeFormat(undefined, {
-    day: 'numeric', month: 'short',
-    hour: '2-digit', minute: '2-digit',
-  }).format(new Date(iso))
+const fmtWhen = (iso) => formatAt(iso, {
+  day: 'numeric', month: 'short',
+  hour: '2-digit', minute: '2-digit',
+})
 
 /** Plain-language labels: "announcement.occurrence.override" tells nobody much. */
 const ACTIONS = {

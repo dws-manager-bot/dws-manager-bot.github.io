@@ -13,6 +13,7 @@ import EditorPanel from '../components/EditorPanel.jsx'
 import { copyName, groupRows } from '../lib/grouping.js'
 import ScheduleBuilder from '../components/ScheduleBuilder.jsx'
 import DateTimeField, { nextRoundedNow, toDateTimeStr } from '../components/DateTimeField.jsx'
+import { formatAt } from '../lib/clock.js'
 
 function blankForm() {
   return { ...EMPTY, run_at: toDateTimeStr(nextRoundedNow()) }
@@ -36,15 +37,14 @@ const EMPTY = {
   lead_minutes: 0,
 }
 
-/** Compact, locale-aware: "Sat 5 Sep, 21:30" — no seconds, no ambiguity. */
-const fmtWhen = (iso) =>
-  new Intl.DateTimeFormat(undefined, {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(iso))
+/** Compact, locale-aware, on the reader's clock: "Sat 5 Sep, 21:30" — no seconds, no ambiguity. */
+const fmtWhen = (iso) => formatAt(iso, {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+})
 
 function toPayload(form) {
   return {

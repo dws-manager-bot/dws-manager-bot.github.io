@@ -3,6 +3,7 @@ import { api } from '../lib/api.js'
 import { withServerTime } from '../lib/servertime.js'
 import DateTimeField from './DateTimeField.jsx'
 import { utcToZoned, zonedToIso } from '../lib/tz.js'
+import { formatAt } from '../lib/clock.js'
 
 /**
  * The upcoming dates for one event, each moveable or skippable on its own.
@@ -11,11 +12,10 @@ import { utcToZoned, zonedToIso } from '../lib/tz.js'
  * recurrence rule, which would drag every future occurrence along with it.
  */
 
-const fmtLocal = (iso) =>
-  new Intl.DateTimeFormat(undefined, {
-    weekday: 'short', day: 'numeric', month: 'short',
-    hour: '2-digit', minute: '2-digit',
-  }).format(new Date(iso))
+const fmtLocal = (iso) => formatAt(iso, {
+  weekday: 'short', day: 'numeric', month: 'short',
+  hour: '2-digit', minute: '2-digit',
+})
 
 export default function Occurrences({ eventId, timezone = 'Asia/Seoul', onError }) {
   const [rows, setRows] = useState(null)

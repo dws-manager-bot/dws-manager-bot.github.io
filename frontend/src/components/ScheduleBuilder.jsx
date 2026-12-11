@@ -4,6 +4,8 @@ import DateTimeField, { nextRoundedNow, toDateTimeStr } from './DateTimeField.js
 import TimezoneField from './TimezoneField.jsx'
 import { withServerTime } from '../lib/servertime.js'
 import { zonedToIso } from '../lib/tz.js'
+import { formatAt } from '../lib/clock.js'
+import TimeInput from './TimeInput.jsx'
 
 /**
  * Choosing when an announcement goes out, without writing cron.
@@ -194,7 +196,7 @@ export default function ScheduleBuilder({ form, setForm, events }) {
             )}
             <label className="sched-time">
               At
-              <input type="time" value={time} onChange={(e) => apply({ time: e.target.value })} />
+              <TimeInput label="Post time" value={time} onChange={(v) => apply({ time: v })} />
             </label>
           </>
         )}
@@ -304,10 +306,10 @@ export default function ScheduleBuilder({ form, setForm, events }) {
                 <ul>
                   {preview.next_runs.slice(0, 3).map((iso) => (
                     <li key={iso}>
-                      {new Intl.DateTimeFormat(undefined, {
+                      {formatAt(iso, {
                         weekday: 'short', day: 'numeric', month: 'short',
                         hour: '2-digit', minute: '2-digit',
-                      }).format(new Date(iso))}
+                      })}
                       <span className="muted"> · {withServerTime(iso)}</span>
                     </li>
                   ))}

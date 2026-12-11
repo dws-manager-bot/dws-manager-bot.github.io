@@ -12,11 +12,15 @@
   "sign_out": "Se déconnecter",
   "loading": "Chargement…",
   "prefs": {
-    "open": "Langue et fuseau horaire",
+    "open": "Langue, fuseau horaire et horloge",
     "language": "Langue",
     "zone": "Fuseau horaire",
     "server_time": "Heure du serveur (UTC−2)",
-    "zone_toggle": "Basculer entre l'heure du serveur et votre heure"
+    "zone_toggle": "Basculer entre l'heure du serveur et votre heure",
+    "clock": "Horloge",
+    "clock_24": "24 h",
+    "clock_12": "12 h",
+    "clock_toggle": "Basculer entre l’horloge 24 heures et 12 heures"
   },
   "zone_groups": {
     "common": "Fréquents",

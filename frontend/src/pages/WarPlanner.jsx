@@ -16,6 +16,7 @@ import {
   AlliancesCard, CityPanel, ItemPanel, Legend, StandingsCard, TargetsCard, TemplesCard, Toolbar,
 } from '../warplan/panels.jsx'
 import '../warplan/warplan.css'
+import { formatAt } from '../lib/clock.js'
 
 /**
  * The season war planner.
@@ -828,7 +829,7 @@ export default function WarPlanner({ user }) {
       {recover && editable && (
         <div className="banner note" role="status">
           <div className="banner-body">
-            {`This device has unsaved changes to your draft from ${new Date(recover.at).toLocaleString()}.`}
+            {`This device has unsaved changes to your draft from ${formatAt(recover.at, { dateStyle: 'medium', timeStyle: 'short' })}.`}
           </div>
           <button className="btn small" onClick={() => {
             const n = normalize(recover.doc)
@@ -911,7 +912,7 @@ export default function WarPlanner({ user }) {
               {!liveOn && (
                 <span className="muted small">
                   {plan?.updated_at
-                    ? `Last saved by ${plan.updated_by_name || 'someone'}, ${new Date(plan.updated_at).toLocaleString()}`
+                    ? `Last saved by ${plan.updated_by_name || 'someone'}, ${formatAt(plan.updated_at, { dateStyle: 'medium', timeStyle: 'short' })}`
                     : 'Not saved yet.'}
                 </span>
               )}

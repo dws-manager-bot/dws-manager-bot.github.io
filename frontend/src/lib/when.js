@@ -6,8 +6,10 @@
  * The exact timestamp is still there once a row is opened — this is the line
  * you read while scrolling past.
  */
+import { formatAt } from './clock.js'
 
-const fmt = (d, o) => new Intl.DateTimeFormat(undefined, { hour12: false, ...o }).format(d)
+// On the reader's clock (lib/clock.js), 24-hour unless they chose 12.
+const fmt = (d, o) => formatAt(d, o)
 
 const DAY = 86400000
 

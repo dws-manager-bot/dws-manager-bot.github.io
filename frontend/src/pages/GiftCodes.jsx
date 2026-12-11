@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api.js'
 import Banner from '../components/Banner.jsx'
 import ListRow from '../components/ListRow.jsx'
+import { formatAt } from '../lib/clock.js'
 
 /**
  * Gift codes for the game's own redeem page, and the game accounts they are
@@ -18,10 +19,9 @@ import ListRow from '../components/ListRow.jsx'
  * to this page.
  */
 
-const fmtWhen = (iso) =>
-  new Intl.DateTimeFormat(undefined, {
-    day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
-  }).format(new Date(iso))
+const fmtWhen = (iso) => formatAt(iso, {
+  day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+})
 
 const CODE_STATUS = {
   active: ['Live', 'ok'],

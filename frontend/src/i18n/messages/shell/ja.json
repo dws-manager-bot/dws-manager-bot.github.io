@@ -12,11 +12,15 @@
   "sign_out": "ログアウト",
   "loading": "読み込み中…",
   "prefs": {
-    "open": "言語とタイムゾーン",
+    "open": "言語・タイムゾーン・時刻表示",
     "language": "言語",
     "zone": "タイムゾーン",
     "server_time": "サーバー時間 (UTC−2)",
-    "zone_toggle": "サーバー時間と自分の時間を切り替え"
+    "zone_toggle": "サーバー時間と自分の時間を切り替え",
+    "clock": "時刻表示",
+    "clock_24": "24時間",
+    "clock_12": "12時間",
+    "clock_toggle": "24時間表示と12時間表示を切り替え"
   },
   "zone_groups": {
     "common": "よく使う地域",

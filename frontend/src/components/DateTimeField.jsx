@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { formatWall } from '../lib/clock.js'
+import TimeInput from './TimeInput.jsx'
 
 /**
  * A calendar field with no external dependency.
@@ -135,7 +137,7 @@ export default function DateTimeField({
     }
     if (!selected) return placeholder
     const day = fmtDay.format(selected)
-    return mode === 'date' ? day : `${day}, ${pad(selected.getHours())}:${pad(selected.getMinutes())}`
+    return mode === 'date' ? day : `${day}, ${formatWall(`${pad(selected.getHours())}:${pad(selected.getMinutes())}`)}`
   })()
 
   const cells = monthGrid(cursor.getFullYear(), cursor.getMonth())
@@ -194,10 +196,10 @@ export default function DateTimeField({
             <div className="dtf-foot">
               <label className="dtf-time">
                 Time
-                <input
-                  type="time"
+                <TimeInput
+                  label="Time"
                   value={selected ? `${pad(selected.getHours())}:${pad(selected.getMinutes())}` : ''}
-                  onChange={(e) => setTime(e.target.value)}
+                  onChange={setTime}
                 />
               </label>
               <button type="button" className="btn" onClick={() => { onChange(toDateTimeStr(nextRoundedNow())); }}>

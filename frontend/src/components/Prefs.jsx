@@ -1,13 +1,14 @@
 /*
- * The reader's language and time zone, opened from the header. The alliance
- * pages read both; the admin pages stay in English and use their own forms'
- * zones.
+ * The reader's language, time zone and clock, opened from the header. The
+ * alliance pages read all three; the admin pages stay in English and use
+ * their own forms' zones, but follow the clock like every page.
  */
 import { useMemo } from 'react'
 import { useI18n } from '../i18n/I18n.jsx'
 import { LANGUAGES, languageOf } from '../i18n/languages.js'
 import { SERVER_ZONE, detectedZone, isZone, zoneGroups, zoneLabel } from '../lib/zones.js'
 import { savedLocalZone } from '../i18n/catalogs.js'
+import { CLOCKS, formatWall } from '../lib/clock.js'
 
 /** The zone the toggle offers beside server time: the member's last own pick, else the device's. */
 export function localZone({ saved = savedLocalZone(), detected = detectedZone() } = {}) {
@@ -54,6 +55,38 @@ export function ZoneToggle() {
   )
 }
 
+/* 24-hour or 12-hour, each with the same afternoon written its way
+   ("13:00", "1:00 PM") so the choice explains itself in any language. */
+function clockChoices(t, locale) {
+  return CLOCKS.map((c) => ({
+    value: c,
+    label: t(`shell.prefs.clock_${c}`),
+    example: formatWall('13:00', { locale, clock: c }),
+  }))
+}
+
+/* The clock, beside the zone toggle on screens wide enough for it (CSS hides
+   it on phones, where it lives only in the panel). */
+export function ClockToggle() {
+  const { t, locale, clock, setClock } = useI18n()
+  return (
+    <div className="zone-toggle clock-toggle" role="group" aria-label={t('shell.prefs.clock_toggle')} title={t('shell.prefs.clock_toggle')}>
+      {clockChoices(t, locale).map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          className={clock === o.value ? 'on' : ''}
+          aria-pressed={clock === o.value}
+          title={o.example}
+          onClick={() => setClock(o.value)}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 export function PrefsButton({ open, onToggle }) {
   const { t, lang } = useI18n()
   return (
@@ -76,7 +109,7 @@ export function PrefsButton({ open, onToggle }) {
 }
 
 export function PrefsPanel() {
-  const { t, lang, zone, setLanguage, setZone } = useI18n()
+  const { t, lang, locale, zone, clock, setLanguage, setZone, setClock } = useI18n()
   const groups = useMemo(() => zoneGroups({ selected: zone }), [zone])
   return (
     <div className="prefs-panel">
@@ -102,6 +135,23 @@ export function PrefsPanel() {
           ))}
         </select>
       </label>
+      <div className="prefs-clock">
+        <span id="prefs-clock-label">{t('shell.prefs.clock')}</span>
+        <div className="seg" role="group" aria-labelledby="prefs-clock-label">
+          {clockChoices(t, locale).map((o) => (
+            <button
+              key={o.value}
+              type="button"
+              className={clock === o.value ? 'on' : ''}
+              aria-pressed={clock === o.value}
+              onClick={() => setClock(o.value)}
+            >
+              <span>{o.label}</span>
+              <span className="seg-example">{o.example}</span>
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   )
 }

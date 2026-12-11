@@ -17,6 +17,7 @@ import Season from '../src/pages/Season.jsx'
 import WarPlanner from '../src/pages/WarPlanner.jsx'
 import TempleStrife from '../src/pages/TempleStrife.jsx'
 import '../src/styles.css'
+import { applyClock } from '../src/lib/clock.js'
 
 const which = new URLSearchParams(location.search).get('p') || 'announcements'
 const Page = { app: App, planner: Planner, aevents: AllianceEvents, calculators: Calculators, hive: HiveMap, hivegen: HiveGenerator, announcements: Announcements, events: Events, members: Members, setup: Setup, passwar: PassWar, bgb: Bgb, season: Season, warplan: WarPlanner, giftcodes: GiftCodes, temple: TempleStrife }[which]
@@ -25,6 +26,8 @@ const user = { discord_id: '1', username: 'Goba', is_admin: true }
 window.onerror = (m) => { document.title = 'ERROR: ' + m }
 window.addEventListener('unhandledrejection', (e) => { document.title = 'REJECT: ' + e.reason })
 
+// `&clock=12` opens on a 12-hour clock, as if picked in the header.
+applyClock(new URLSearchParams(location.search).get('clock'))
 // `&lang=ko` reads a page in another language, as a member would.
 createRoot(document.getElementById('root')).render(<I18nProvider><Page user={user} /></I18nProvider>)
 

@@ -96,7 +96,7 @@ function useMedia(query) {
 }
 
 export default function Events() {
-  const { t, time, zone, locale, dir } = useI18n()
+  const { t, time, zone, locale, dir, hour12 } = useI18n()
   const [now, setNow] = useState(() => Date.now())
   const [{ view, date }, setNav] = useState(() => readView(window.location.search, stored(VIEW_KEY)))
   const [hidden, setHidden] = useState(savedHidden)
@@ -220,9 +220,7 @@ export default function Events() {
   const clock = (instant) => time(instant, { hour: '2-digit', minute: '2-digit' })
   const serverClock = (instant) => {
     if (zone === SERVER_ZONE) return null
-    const at = new Intl.DateTimeFormat(locale, { timeZone: SERVER_ZONE, hour: '2-digit', minute: '2-digit' })
-      .format(new Date(instant))
-    return t('events.server_at', { time: at })
+    return t('events.server_at', { time: time(instant, { timeZone: SERVER_ZONE, hour: '2-digit', minute: '2-digit' }) })
   }
   const dayLabel = (day, options) => {
     try {
@@ -245,7 +243,7 @@ export default function Events() {
     }
     return full
   }
-  const ctx = { t, time, zone, locale, now, today, clock, serverClock, dayLabel, dayHead, color }
+  const ctx = { t, time, zone, locale, hour12, now, today, clock, serverClock, dayLabel, dayHead, color }
 
   /* Moving through time. */
   const setView = (v) => setNav((n) => ({ ...n, view: v }))
@@ -277,7 +275,7 @@ export default function Events() {
   const loading = span.items === null && !span.failed
 
   return (
-    <div className="ev">
+    <div className="ev" data-clock={hour12 ? '12' : '24'}>
       <div className="page-head ev-head">
         <h2>{t('events.title')}</h2>
         <div className="ev-seg" role="group" aria-label={t('events.view_label')}>
@@ -564,20 +562,18 @@ const MIN_BLOCK_PX = 24
  * with one event at 22:00 is not a screen of empty morning.
  */
 function Timeline({ dates, days, ctx, hourPx, onOpenDay }) {
-  const { t, now, today, zone, locale, clock, dayLabel, color } = ctx
+  const { t, time, now, today, zone, hour12, clock, dayLabel, color } = ctx
   const pxPerMin = hourPx / 60
   const layouts = dates.map((day) => layoutDay(days.get(day) ?? [], zone, { minMinutes: MIN_BLOCK_PX / pxPerMin }))
   const nowMin = dates.includes(today) ? minuteOfDay(new Date(now).toISOString(), zone) : null
   const [from, to] = hourRange(layouts.flat(), { also: nowMin === null ? [] : [nowMin] })
   const y = (minutes) => (minutes - from * 60) * pxPerMin
 
-  const hourLabel = (h) => {
-    try {
-      return new Intl.DateTimeFormat(locale, { timeZone: 'UTC', hour: '2-digit', minute: '2-digit' }).format(Date.UTC(2026, 0, 1, h))
-    } catch {
-      return `${String(h).padStart(2, '0')}:00`
-    }
-  }
+  /* "13:00" on a 24-hour clock, "1 PM" on a 12-hour one: the minutes are
+     always :00 on the axis, and the narrow column has no room for them. */
+  const hourLabel = (h) =>
+    time(Date.UTC(2026, 0, 1, h), hour12 ? { timeZone: 'UTC', hour: 'numeric' } : { timeZone: 'UTC', hour: '2-digit', minute: '2-digit' })
+      || `${String(h).padStart(2, '0')}:00`
   const hours = Array.from({ length: to - from - 1 }, (_, i) => from + i + 1)
 
   return (

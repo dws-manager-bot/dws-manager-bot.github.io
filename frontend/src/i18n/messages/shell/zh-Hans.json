@@ -12,11 +12,15 @@
   "sign_out": "退出登录",
   "loading": "加载中…",
   "prefs": {
-    "open": "语言和时区",
+    "open": "语言、时区和时钟",
     "language": "语言",
     "zone": "时区",
     "server_time": "服务器时间 (UTC−2)",
-    "zone_toggle": "在服务器时间和你的时间之间切换"
+    "zone_toggle": "在服务器时间和你的时间之间切换",
+    "clock": "时钟",
+    "clock_24": "24小时",
+    "clock_12": "12小时",
+    "clock_toggle": "在24小时制和12小时制之间切换"
   },
   "zone_groups": {
     "common": "常用",

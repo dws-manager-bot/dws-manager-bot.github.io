@@ -5,6 +5,7 @@ import { campName } from './panels.jsx'
 import { CAMP_COLORS } from './palette.js'
 import { CAMPS } from './standing.js'
 import { DAY1, paydays } from './season.js'
+import { formatAt } from '../lib/clock.js'
 
 /**
  * Mithril over the season, per camp or per alliance.
@@ -46,9 +47,8 @@ function ticks(max) {
 }
 
 const dayFmt = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: SERVER_TZ })
-const timeFmt = new Intl.DateTimeFormat(undefined, {
-  month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: SERVER_TZ,
-})
+/* On the reader's clock, so built when used rather than once here. */
+const timeFmt = { format: (at) => formatAt(at, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: SERVER_TZ }) }
 
 // Day 1 00:00 ST, where every line starts at zero.
 const START = new Date(`${DAY1}T02:00:00Z`)

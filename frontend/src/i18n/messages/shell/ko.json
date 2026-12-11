@@ -12,11 +12,15 @@
   "sign_out": "로그아웃",
   "loading": "불러오는 중…",
   "prefs": {
-    "open": "언어와 시간대",
+    "open": "언어, 시간대, 시계",
     "language": "언어",
     "zone": "시간대",
     "server_time": "서버 시간 (UTC−2)",
-    "zone_toggle": "서버 시간과 내 시간 전환"
+    "zone_toggle": "서버 시간과 내 시간 전환",
+    "clock": "시계",
+    "clock_24": "24시간",
+    "clock_12": "12시간",
+    "clock_toggle": "24시간제와 12시간제 전환"
   },
   "zone_groups": {
     "common": "자주 쓰는 지역",

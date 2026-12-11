@@ -183,6 +183,25 @@ a.tab { display: inline-flex; align-items: center; text-decoration: none; }
 }
 .prefs-panel { display: grid; gap: 10px; padding: 0 16px 12px; min-width: 0; }
 .prefs-panel select { min-width: 0; }
+/* 24h / 12h: in the panel on every screen, and in the header from 640px. */
+.clock-toggle { display: none; }
+.prefs-clock { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--muted); min-width: 0; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); }
+.seg button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; min-width: 0; padding: 4px 8px;
+  background: none; border: 0; border-radius: calc(var(--radius-sm) - 2px);
+  color: var(--muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.seg button:hover { color: var(--text); }
+.seg button.on { background: var(--accent); color: #18181b; }
+.seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.seg-example { font-weight: 400; font-size: 12px; opacity: 0.75; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
+
+/* A time of day as hour : minute (: AM/PM) selects; see TimeInput.jsx. */
+.time-input { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; }
+.time-input select:where(:not(.sg *)) { width: auto; min-width: 0; padding: 10px 6px; font-variant-numeric: tabular-nums; text-align: center; }
+.time-input-sep { color: var(--muted); font-weight: 600; }
 
 /* Alliance pages, then Admin pages, each under its name. */
 .tab-group { display: flex; align-items: center; gap: 4px; flex: none; }
@@ -624,7 +643,8 @@ a:where(:not(.sg *)) { color: var(--accent); text-underline-offset: 2px; }
 }
 
 @media (min-width: 640px) {
-  .prefs-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 640px; margin-inline-start: auto; }
+  .prefs-panel { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(180px, auto); max-width: 820px; margin-inline-start: auto; }
+  .clock-toggle { display: inline-flex; }
   main { padding: 24px; }
   .grid:where(:not(.sg *)) { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
   .panel { padding: 20px; }
@@ -771,7 +791,7 @@ a:where(:not(.sg *)) { color: var(--accent); text-underline-offset: 2px; }
 .sched { display: grid; gap: 10px; }
 .sched-modes { gap: 6px; }
 .sched-body { display: grid; gap: 12px; }
-.sched-time { max-width: 160px; }
+.sched-time { max-width: 100%; align-items: flex-start; }
 
 /* The answer to "when will this actually post", which is the whole point of
    the builder — a cron expression cannot be checked by reading it. */

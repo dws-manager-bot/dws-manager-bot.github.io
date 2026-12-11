@@ -9,20 +9,25 @@
  * daylight saving, matching the game.
  */
 
+import { formatAt } from './clock.js'
+
 export const SERVER_TZ = 'Etc/GMT+2'
 
 const opts = (extra) => ({ timeZone: SERVER_TZ, ...extra })
 
+/* Both on the reader's clock unless `clock` names one: "13:30 ST" or
+   "1:30 PM ST". Text the bot will post passes '24', as the bot writes it. */
+
 /** "13:30 ST" — no date, for pairing beside a local time on the same line. */
-export const fmtServerTime = (iso) =>
-  `${new Intl.DateTimeFormat(undefined, opts({ hour: '2-digit', minute: '2-digit', hour12: false })).format(new Date(iso))} ST`
+export const fmtServerTime = (iso, clock) =>
+  `${formatAt(iso, opts({ hour: '2-digit', minute: '2-digit' }), { clock })} ST`
 
 /** "Sat 5 Sep, 13:30 ST" — when the ST date can differ from the local one. */
-export const fmtServerFull = (iso) =>
-  `${new Intl.DateTimeFormat(undefined, opts({
+export const fmtServerFull = (iso, clock) =>
+  `${formatAt(iso, opts({
     weekday: 'short', day: 'numeric', month: 'short',
-    hour: '2-digit', minute: '2-digit', hour12: false,
-  })).format(new Date(iso))} ST`
+    hour: '2-digit', minute: '2-digit',
+  }), { clock })} ST`
 
 /**
  * True when a moment falls on a different calendar day in server time than

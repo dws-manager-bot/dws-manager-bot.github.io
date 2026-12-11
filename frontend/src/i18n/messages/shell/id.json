@@ -12,11 +12,15 @@
   "sign_out": "Keluar",
   "loading": "Memuat…",
   "prefs": {
-    "open": "Bahasa dan zona waktu",
+    "open": "Bahasa, zona waktu, dan format jam",
     "language": "Bahasa",
     "zone": "Zona waktu",
     "server_time": "Waktu server (UTC−2)",
-    "zone_toggle": "Beralih antara waktu server dan waktu Anda"
+    "zone_toggle": "Beralih antara waktu server dan waktu Anda",
+    "clock": "Format jam",
+    "clock_24": "24 jam",
+    "clock_12": "12 jam",
+    "clock_toggle": "Beralih antara format 24 jam dan 12 jam"
   },
   "zone_groups": {
     "common": "Umum",

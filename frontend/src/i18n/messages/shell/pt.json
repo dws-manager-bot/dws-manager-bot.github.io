@@ -12,11 +12,15 @@
   "sign_out": "Sair",
   "loading": "Carregando…",
   "prefs": {
-    "open": "Idioma e fuso horário",
+    "open": "Idioma, fuso horário e relógio",
     "language": "Idioma",
     "zone": "Fuso horário",
     "server_time": "Horário do servidor (UTC−2)",
-    "zone_toggle": "Alternar entre o horário do servidor e o seu horário"
+    "zone_toggle": "Alternar entre o horário do servidor e o seu horário",
+    "clock": "Relógio",
+    "clock_24": "24 h",
+    "clock_12": "12 h",
+    "clock_toggle": "Alternar entre relógio de 24 horas e de 12 horas"
   },
   "zone_groups": {
     "common": "Frequentes",

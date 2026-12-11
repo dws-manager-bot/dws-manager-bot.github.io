@@ -12,11 +12,15 @@
   "sign_out": "Çıkış yap",
   "loading": "Yükleniyor…",
   "prefs": {
-    "open": "Dil ve saat dilimi",
+    "open": "Dil, saat dilimi ve saat biçimi",
     "language": "Dil",
     "zone": "Saat dilimi",
     "server_time": "Sunucu saati (UTC−2)",
-    "zone_toggle": "Sunucu saati ile kendi saatin arasında geçiş yap"
+    "zone_toggle": "Sunucu saati ile kendi saatin arasında geçiş yap",
+    "clock": "Saat biçimi",
+    "clock_24": "24 sa",
+    "clock_12": "12 sa",
+    "clock_toggle": "24 saat ile 12 saat biçimi arasında geçiş yap"
   },
   "zone_groups": {
     "common": "Sık kullanılan",

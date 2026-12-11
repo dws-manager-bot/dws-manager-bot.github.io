@@ -9,6 +9,8 @@ import EmbedPreview from '../components/EmbedPreview.jsx'
 import ChannelLink from '../components/ChannelLink.jsx'
 import TimeToken from '../components/TimeToken.jsx'
 import { withServerTime } from '../lib/servertime.js'
+import { formatAt, formatWall } from '../lib/clock.js'
+import TimeInput from '../components/TimeInput.jsx'
 
 /**
  * The guided path for the common case: a recurring game event, and a message
@@ -29,11 +31,10 @@ const DAY_LABELS = (() => {
   return DAY_ORDER.map((i) => f.format(new Date(2024, 0, 1 + i)))
 })()
 
-const fmtWhen = (iso) =>
-  new Intl.DateTimeFormat(undefined, {
-    weekday: 'short', day: 'numeric', month: 'short',
-    hour: '2-digit', minute: '2-digit',
-  }).format(new Date(iso))
+const fmtWhen = (iso) => formatAt(iso, {
+  weekday: 'short', day: 'numeric', month: 'short',
+  hour: '2-digit', minute: '2-digit',
+})
 
 /** "Frankenstein Round 1" -> "frankenstein-round-1" */
 const slugify = (name) =>
@@ -302,9 +303,9 @@ export default function Setup({ onDone }) {
 
             <label>
               What time does it start?
-              <input
-                type="time" value={ev.start_time ?? ''}
-                onChange={(e) => setEv((s) => ({ ...s, start_time: e.target.value }))}
+              <TimeInput
+                label="Start time" value={ev.start_time ?? ''}
+                onChange={(v) => setEv((s) => ({ ...s, start_time: v }))}
               />
             </label>
             <TimezoneField
@@ -463,10 +464,10 @@ export default function Setup({ onDone }) {
             <dt>Event</dt><dd>{ev.name}</dd>
             <dt>Happens</dt>
             <dd>
-              {ev.schedule_type === 'rotation' && `Every ${ev.rotation_days} days at ${ev.start_time}`}
+              {ev.schedule_type === 'rotation' && `Every ${ev.rotation_days} days at ${formatWall(ev.start_time)}`}
               {ev.schedule_type === 'weekly' &&
-                `${ev.weekdays.map((d) => DAY_LABELS[d]).join(', ')} at ${ev.start_time}`}
-              {ev.schedule_type === 'fixed' && `${ev.fixed_dates.length} set dates at ${ev.start_time}`}
+                `${ev.weekdays.map((d) => DAY_LABELS[d]).join(', ')} at ${formatWall(ev.start_time)}`}
+              {ev.schedule_type === 'fixed' && `${ev.fixed_dates.length} set dates at ${formatWall(ev.start_time)}`}
               {' '}({ev.timezone === 'Etc/GMT+2' ? 'server time' : ev.timezone})
             </dd>
             <dt>Posts to</dt>

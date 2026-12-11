@@ -12,11 +12,15 @@
   "sign_out": "Cerrar sesión",
   "loading": "Cargando…",
   "prefs": {
-    "open": "Idioma y zona horaria",
+    "open": "Idioma, zona horaria y reloj",
     "language": "Idioma",
     "zone": "Zona horaria",
     "server_time": "Hora del servidor (UTC−2)",
-    "zone_toggle": "Cambiar entre la hora del servidor y tu hora"
+    "zone_toggle": "Cambiar entre la hora del servidor y tu hora",
+    "clock": "Reloj",
+    "clock_24": "24 h",
+    "clock_12": "12 h",
+    "clock_toggle": "Cambiar entre reloj de 24 horas y de 12 horas"
   },
   "zone_groups": {
     "common": "Frecuentes",

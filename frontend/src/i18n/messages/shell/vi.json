@@ -12,11 +12,15 @@
   "sign_out": "Đăng xuất",
   "loading": "Đang tải…",
   "prefs": {
-    "open": "Ngôn ngữ và múi giờ",
+    "open": "Ngôn ngữ, múi giờ và định dạng giờ",
     "language": "Ngôn ngữ",
     "zone": "Múi giờ",
     "server_time": "Giờ máy chủ (UTC−2)",
-    "zone_toggle": "Chuyển giữa giờ máy chủ và giờ của bạn"
+    "zone_toggle": "Chuyển giữa giờ máy chủ và giờ của bạn",
+    "clock": "Định dạng giờ",
+    "clock_24": "24 giờ",
+    "clock_12": "12 giờ",
+    "clock_toggle": "Chuyển giữa định dạng 24 giờ và 12 giờ"
   },
   "zone_groups": {
     "common": "Thường dùng",

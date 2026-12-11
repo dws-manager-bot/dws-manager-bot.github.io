@@ -12,11 +12,15 @@
   "sign_out": "Esci",
   "loading": "Caricamento…",
   "prefs": {
-    "open": "Lingua e fuso orario",
+    "open": "Lingua, fuso orario e orologio",
     "language": "Lingua",
     "zone": "Fuso orario",
     "server_time": "Ora del server (UTC−2)",
-    "zone_toggle": "Passa dall'ora del server alla tua ora"
+    "zone_toggle": "Passa dall'ora del server alla tua ora",
+    "clock": "Orologio",
+    "clock_24": "24 h",
+    "clock_12": "12 h",
+    "clock_toggle": "Passa dall’orologio a 24 ore a quello a 12 ore"
   },
   "zone_groups": {
     "common": "Frequenti",

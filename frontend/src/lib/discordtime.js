@@ -14,6 +14,7 @@
  * resolving. This side exists to preview it.
  */
 import { fmtServerTime } from './servertime.js'
+import { dateTimeFormat } from './clock.js'
 
 export const TIME_TOKENS = [
   { token: 'time', label: 'Time — 11:00', fmt: 't' },
@@ -32,7 +33,8 @@ export function fillTokens(text, when) {
   if (!text) return text || ''
   const epoch = Math.floor(new Date(when).getTime() / 1000)
   return String(text).replace(TOKEN_RE, (_m, name) =>
-    BY_TOKEN[name].fmt ? `<t:${epoch}:${BY_TOKEN[name].fmt}>` : fmtServerTime(when))
+    // `{st}` is fixed text the bot writes 24-hour (messagetime.py), whatever the author's clock.
+    BY_TOKEN[name].fmt ? `<t:${epoch}:${BY_TOKEN[name].fmt}>` : fmtServerTime(when, '24'))
 }
 
 /* Discord's own renderings, as closely as Intl will give them. `R` is a
@@ -61,7 +63,8 @@ export function renderMarkup(text) {
     const d = new Date(Number(epoch) * 1000)
     if (Number.isNaN(d.getTime())) return _m
     if ((fmt || 'f') === 'R') return relative(d.getTime() - Date.now())
-    return new Intl.DateTimeFormat(undefined, { hour12: false, ...FORMATS[fmt || 'f'] }).format(d)
+    // Discord writes these on the reader's own clock; the preview uses the one picked here.
+    return dateTimeFormat(undefined, FORMATS[fmt || 'f']).format(d)
   })
 }
 

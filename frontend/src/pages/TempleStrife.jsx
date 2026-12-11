@@ -7,6 +7,7 @@ import {
   DEFAULT_OPTIONS, GROUP, GROUPS, NO_GROUP_COLOR, SORTS, fillAround, parseVotes, sortMembers, voteColor,
 } from '../temple/plan.js'
 import '../temple/temple.css'
+import { formatAt } from '../lib/clock.js'
 
 /**
  * Temple Strife planner: the ground round one Ancient Temple, with the zone no
@@ -578,7 +579,7 @@ export default function TempleStrife({ user }) {
   const voteCount = (n) => members.filter((m) => votes[m.key] === n).length
   const noVote = members.filter((m) => !votes[m.key]).length
 
-  const when = (t) => (t ? new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '')
+  const when = (t) => formatAt(t, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }, { locale: 'en-US' })
   const planLabel = (p) => (p.slug === OFFICIAL
     ? `★ Official plan · ${p.shelters} shelters · ${when(p.updated_at)}`
     : p.slug === mySlug

@@ -12,11 +12,15 @@
   "sign_out": "Abmelden",
   "loading": "Wird geladen…",
   "prefs": {
-    "open": "Sprache und Zeitzone",
+    "open": "Sprache, Zeitzone und Uhr",
     "language": "Sprache",
     "zone": "Zeitzone",
     "server_time": "Serverzeit (UTC−2)",
-    "zone_toggle": "Zwischen Serverzeit und deiner Zeit wechseln"
+    "zone_toggle": "Zwischen Serverzeit und deiner Zeit wechseln",
+    "clock": "Uhr",
+    "clock_24": "24 h",
+    "clock_12": "12 h",
+    "clock_toggle": "Zwischen 24-Stunden- und 12-Stunden-Uhr wechseln"
   },
   "zone_groups": {
     "common": "Häufig verwendet",

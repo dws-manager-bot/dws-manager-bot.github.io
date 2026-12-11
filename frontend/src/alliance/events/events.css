@@ -179,6 +179,8 @@
 .ev-row.on { border-color: rgba(74, 222, 128, 0.5); border-inline-start-color: var(--ev); box-shadow: 0 0 0 1px rgba(74, 222, 128, 0.25); }
 .ev-row.over { opacity: 0.6; }
 .ev-time { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 3.2em; }
+/* "11:00 PM", "오후 11:00": a 12-hour time is wider, and the names should still line up. */
+.ev[data-clock='12'] .ev-time { min-width: 5.6em; }
 .ev-body { display: grid; gap: 3px; min-width: 0; }
 .ev-name { font-weight: 600; overflow-wrap: break-word; }
 .ev-name .ev-ico { width: 24px; height: 24px; margin: -3px 0 -3px; margin-inline-end: 7px; }
