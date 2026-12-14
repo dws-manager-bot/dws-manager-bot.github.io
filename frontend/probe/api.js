@@ -34,6 +34,10 @@ const events = [
   { id: 3, key: 'old-event', name: 'Retired event', enabled: false, schedule_type: 'fixed',
     weekdays: [], fixed_dates: ['2026-01-01'], start_time: '12:00', duration_minutes: 30,
     timezone: 'Asia/Seoul', signup_enabled: false, upcoming: [], created_by_name: 'Goba' },
+  { id: 4, key: 'core-embers', name: 'Core Embers', enabled: true, schedule_type: 'fixed',
+    name_i18n: { ko: '지하의 잔재', ar: 'جمرة قلب الأرض', 'zh-Hant': '地心餘燼' },
+    weekdays: [], fixed_dates: ['2026-12-16'], start_time: '12:00', duration_minutes: 60,
+    timezone: 'Etc/GMT+2', signup_enabled: false, upcoming: [], created_by_name: 'Goba' },
 ]
 const channels = [
   { id: '111', name: 'general', category: 'Text' },
@@ -306,10 +310,22 @@ const giftRunning = new URLSearchParams(location.search).get('giftrun') === '1'
 const DAY = 86_400_000
 const H = 3_600_000
 const utc = (y, m, d, h = 0, min = 0) => Date.UTC(y, m - 1, d, h, min)
+/* Real names from the admins' list (a few languages each; the rest fall back
+   to English). Alliance Duel, Kill Day, World Boss and Rally practice have none,
+   so the English fallback is on screen too. */
+const EVENT_NAMES = {
+  'frankenstein-round1': { ko: '프랑켄슈타인 제1라운드', ja: 'フランケンシュタイン 第1ラウンド', 'zh-Hant': '弗蘭肯斯坦 第一輪', de: 'Frankenstein Runde 1', ar: 'فرانكنشتاين الجولة الأولى', th: 'แฟรงเกนสไตน์ รอบที่ 1' },
+  'frankenstein-round2': { ko: '프랑켄슈타인 제2라운드', ja: 'フランケンシュタイン 第2ラウンド', 'zh-Hant': '弗蘭肯斯坦 第二輪', de: 'Frankenstein Runde 2', ar: 'فرانكنشتاين الجولة الثانية', th: 'แฟรงเกนสไตน์ รอบที่ 2' },
+  'core-embers': { ko: '지하의 잔재', ja: '地心の灰燼', 'zh-Hant': '地心餘燼', de: 'Erdkern-Glut', ar: 'جمرة قلب الأرض', th: 'แกนโลกลุกไหม้' },
+  'capital-clash': { ko: '수도 쟁탈전', ja: '大統領府争奪戦', 'zh-Hant': '總統府爭霸戰', de: 'Hauptstadt-Kampf', ar: 'منافسة العاصمة', th: 'ศึกช่วงชิงเมืองหลวง' },
+  'temple-strife': { ko: '신전 분쟁', ja: '神殿紛争', 'zh-Hant': '神殿紛爭', de: 'Tempelkonflikt', ar: 'صراع المعبد', th: 'แย่งชิงวิหาร' },
+  'blackgold-battlefield-team-a': { ko: '블랙머니 전장 A팀', ja: '黒金戦場 Aチーム', 'zh-Hant': '黑金戰場 A隊', de: 'Schwarzgold Schlachtfeld – Team A', ar: 'ساحة الذهب الأسود – الفريق A', th: 'สนามรบแบล็คโกลด์ ทีม A' },
+  'blackgold-battlefield-team-b': { ko: '블랙머니 전장 B팀', ja: '黒金戦場 Bチーム', 'zh-Hant': '黑金戰場 B隊', de: 'Schwarzgold Schlachtfeld – Team B', ar: 'ساحة الذهب الأسود – الفريق B', th: 'สนามรบแบล็คโกลด์ ทีม B' },
+}
 function calendarFixture() {
   const out = []
   const add = (event_id, key, name, at, duration_minutes, extra = {}) =>
-    out.push({ event_id, key, name, starts_at: new Date(at).toISOString(), duration_minutes, moved: false, note: null, ...extra })
+    out.push({ event_id, key, name, name_i18n: EVENT_NAMES[key] ?? null, starts_at: new Date(at).toISOString(), duration_minutes, moved: false, note: null, ...extra })
   const from = utc(2026, 10, 1)
   const to = utc(2027, 3, 1)
   // Round 1: 22:00 KST = 13:00 UTC, from 5 Sep.

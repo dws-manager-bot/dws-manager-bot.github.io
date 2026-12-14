@@ -14,6 +14,12 @@ import { copyKey, copyName, groupRows } from '../lib/grouping.js'
 import { REPEATS, startTimesText } from '../lib/schedule.js'
 import { formatAt } from '../lib/clock.js'
 import TimeInput from '../components/TimeInput.jsx'
+import { LANGUAGES } from '../i18n/languages.js'
+import { namesOf } from '../alliance/events/eventName.js'
+
+/* The languages an event name can be given in besides English, which is the
+   name itself and what any language left empty shows. */
+const NAME_LANGUAGES = LANGUAGES.filter((l) => l.code !== 'en')
 
 // Weekday names in the viewer's language; the indices stay 0 = Monday, which
 // is what the API stores.
@@ -31,6 +37,8 @@ const DAYS = (() => {
 const EMPTY = {
   key: '',
   name: '',
+  // {lang: name}; an empty one means "use the English name".
+  name_i18n: {},
   description: '',
   enabled: true,
   schedule_type: 'weekly',
@@ -72,6 +80,8 @@ function toPayload(form) {
     weekday_rules: undefined,
     duration_minutes: Number(form.duration_minutes),
     description: form.description || null,
+    // Only the languages the form shows, so the API's list and the form's agree.
+    name_i18n: namesOf(Object.fromEntries(NAME_LANGUAGES.map((l) => [l.code, form.name_i18n?.[l.code]]))),
   }
 }
 
@@ -79,6 +89,7 @@ function toPayload(form) {
 const formOf = (row) => ({
   ...EMPTY, ...row,
   weekdays: row.weekdays ?? [],
+  name_i18n: row.name_i18n ?? {},
   alternate_times: row.alternate_times ?? [],
   weekday_rules: Object.entries(row.weekday_times ?? {})
     .map(([day, time]) => [Number(day), time])
@@ -122,6 +133,9 @@ export default function Events() {
       const day = [6, 5, 4, 3, 2, 1, 0].find((d) => !taken.has(d))
       return day === undefined ? f : { ...f, weekday_rules: [...f.weekday_rules, [day, f.start_time || '20:00']] }
     })
+
+  const setTranslation = (code, value) =>
+    setForm((f) => ({ ...f, name_i18n: { ...f.name_i18n, [code]: value } }))
 
   const toggleDay = (index) =>
     setForm((f) => ({
@@ -240,6 +254,33 @@ export default function Events() {
                 Name
                 <input value={form.name} onChange={set('name')} required />
               </label>
+              <details className="wide names-i18n">
+                <summary>
+                  Translations
+                  <span className="muted small">
+                    · {NAME_LANGUAGES.filter((l) => String(form.name_i18n?.[l.code] ?? '').trim()).length} of {NAME_LANGUAGES.length}
+                  </span>
+                </summary>
+                <small className="muted">
+                  The name members see in their language on the Events page and the week picture. Leave one empty to show the English name.
+                </small>
+                <div className="names-i18n-grid">
+                  {NAME_LANGUAGES.map((l) => (
+                    <label key={l.code}>
+                      <span lang={l.code}>{l.name}</span>
+                      <input
+                        lang={l.code}
+                        dir={l.dir ?? 'auto'}
+                        maxLength={120}
+                        value={form.name_i18n?.[l.code] ?? ''}
+                        placeholder={form.name}
+                        aria-label={`Name in ${l.name}`}
+                        onChange={(e) => setTranslation(l.code, e.target.value)}
+                      />
+                    </label>
+                  ))}
+                </div>
+              </details>
               <label className="wide">
                 Description
                 <textarea rows="2" value={form.description ?? ''} onChange={set('description')} />

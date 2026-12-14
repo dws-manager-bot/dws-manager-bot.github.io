@@ -29,7 +29,7 @@ def frankenstein(**over):
     base = dict(
         id=1, enabled=True, schedule_type="rotation", weekdays=None, rotation_days=3,
         reference_date=datetime(2026, 9, 5, tzinfo=SEOUL), fixed_dates=None,
-        start_time="22:00", timezone="Asia/Seoul", duration_minutes=60,
+        start_time="22:00", timezone="Asia/Seoul", duration_minutes=60, name_i18n=None,
     )
     base.update(over)
     return SimpleNamespace(**base)

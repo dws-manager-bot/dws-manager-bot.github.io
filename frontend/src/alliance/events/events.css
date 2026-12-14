@@ -50,6 +50,8 @@
 .ev-next-name { display: flex; align-items: center; gap: 9px; }
 .ev-next-name .ev-dot { width: 10px; height: 10px; }
 .ev-next-name .ev-ico { width: 28px; height: 28px; }
+/* The name is a flex item of its own (a <bdi>), so it may shrink and wrap. */
+.ev-next-name bdi, .ev-key bdi { min-width: 0; }
 
 /* The next event's own banner behind the card: the art on the far side, the
    words on a dark wash on the near side. */

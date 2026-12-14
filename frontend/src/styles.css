@@ -796,6 +796,16 @@ a:where(:not(.sg *)) { color: var(--accent); text-underline-offset: 2px; }
 /* The answer to "when will this actually post", which is the whole point of
    the builder — a cron expression cannot be checked by reading it. */
 /* A short list of extra times on the Events form: turns, and weekdays with their own. */
+.names-i18n { min-width: 0; }
+.names-i18n summary { min-height: 44px; display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px; color: var(--muted); list-style: none; }
+.names-i18n summary::-webkit-details-marker { display: none; }
+.names-i18n summary::before { content: '▸'; width: 1em; text-align: center; font-size: 15px; }
+.names-i18n[open] summary::before { content: '▾'; }
+.names-i18n summary:hover { color: var(--text); }
+.names-i18n[open] summary { color: var(--text); }
+.names-i18n > small { display: block; margin-bottom: 10px; }
+.names-i18n-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); min-width: 0; }
+.names-i18n-grid label { min-width: 0; }
 .time-list { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; min-width: 0; }
 .time-item { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .time-item input[type='time'],

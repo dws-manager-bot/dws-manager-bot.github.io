@@ -1,7 +1,9 @@
 /*
  * What is on, for every member: the calendar the admins keep on the admin
  * Events page, read-only, in the reader's language and time zone. Event names
- * are as the admins typed them.
+ * are as the admins typed them: in the reader's language where they gave one,
+ * else in English (eventName.js). A name sits in a <bdi>, so an English name on
+ * an Arabic page, or the other way round, keeps its own direction.
  *
  * Four views of the same dates: a month to see the shape of it, a week and a
  * day on a timeline, and the list of what is coming, which is the one a phone
@@ -16,6 +18,7 @@ import {
   monthGrid, readView, startOfDay, utcNoon, weekOf, writeView,
 } from './calendar.js'
 import { artFor } from './art.js'
+import { eventName } from './eventName.js'
 import { byDay, dayIn, daysBetween, duration, endsAt, isOn, startsIn } from './schedule.js'
 import ShareWeek from './ShareWeek.jsx'
 import { localZone } from '../../components/Prefs.jsx'
@@ -191,10 +194,12 @@ export default function Events() {
   const kinds = useMemo(() => {
     const seen = new Map()
     for (const item of [...(upcoming ?? []), ...(span.items ?? [])]) {
-      if (!seen.has(item.key)) seen.set(item.key, { key: item.key, name: item.name, event_id: item.event_id, color: item.color })
+      if (!seen.has(item.key)) {
+        seen.set(item.key, { key: item.key, name: item.name, name_i18n: item.name_i18n, event_id: item.event_id, color: item.color })
+      }
     }
-    return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name, locale))
-  }, [upcoming, span.items, locale])
+    return [...seen.values()].sort((a, b) => eventName(a, lang).localeCompare(eventName(b, lang), locale))
+  }, [upcoming, span.items, locale, lang])
   /* Each event keeps the color it was first given on this device. */
   const colorsSaved = useRef(null)
   if (colorsSaved.current === null) colorsSaved.current = savedColors()
@@ -254,7 +259,8 @@ export default function Events() {
     }
     return full
   }
-  const ctx = { t, time, zone, locale, hour12, now, today, clock, serverClock, dayLabel, dayHead, color }
+  const nameOf = (item) => eventName(item, lang)
+  const ctx = { t, time, zone, locale, hour12, now, today, clock, serverClock, dayLabel, dayHead, color, nameOf }
 
   /* Moving through time. */
   const setView = (v) => setNav((n) => ({ ...n, view: v }))
@@ -333,7 +339,7 @@ export default function Events() {
             />
           )}
           <div className="ev-label">{t('events.next')}</div>
-          <div className="ev-next-name"><Mark event={next} size={28} />{next.name}</div>
+          <div className="ev-next-name"><Mark event={next} size={28} /><bdi>{nameOf(next)}</bdi></div>
           <div className="ev-next-when">
             {time(next.starts_at, { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
           </div>
@@ -383,7 +389,7 @@ export default function Events() {
                 onClick={() => toggle(k.key)}
               >
                 <Mark event={k} size={22} />
-                {k.name}
+                <bdi>{nameOf(k)}</bdi>
               </button>
             ))}
           </div>
@@ -441,7 +447,7 @@ function Agenda({ items, ctx }) {
 }
 
 function Row({ item, ctx }) {
-  const { t, time, zone, locale, now, clock, serverClock, color } = ctx
+  const { t, time, zone, locale, now, clock, serverClock, color, nameOf } = ctx
   const on = isOn(item, now)
   const over = endsAt(item) <= now
   const spans = endsOn(item, zone)
@@ -449,7 +455,7 @@ function Row({ item, ctx }) {
     <li className={cls('ev-row', on && 'on', over && 'over')} style={{ '--ev': color(item) }}>
       <span className="ev-time">{clock(item.starts_at)}</span>
       <span className="ev-body">
-        <span className="ev-name"><Icon event={item} size={24} />{item.name}</span>
+        <span className="ev-name"><Icon event={item} size={24} /><bdi>{nameOf(item)}</bdi></span>
         <span className="ev-meta muted">
           {on && <span className="ev-on">{t('events.on_now')}</span>}
           <span>{duration(item.duration_minutes, locale)}</span>
@@ -487,7 +493,7 @@ function DayAgenda({ day, items, ctx, compact = false }) {
 const CHIPS = 3
 
 function MonthView({ grid, anchor, days, ctx, rtl, onPick }) {
-  const { t, now, today, clock, dayLabel, color } = ctx
+  const { t, now, today, clock, dayLabel, color, nameOf } = ctx
   const month = anchor.slice(0, 7)
   const body = useRef(null)
   const [focusOn, setFocusOn] = useState(null)
@@ -550,7 +556,7 @@ function MonthView({ grid, anchor, days, ctx, rtl, onPick }) {
                       style={{ '--ev': color(item) }}
                     >
                       <Icon event={item} size={14} />
-                      <b>{clock(item.starts_at)}</b> {item.name}
+                      <b>{clock(item.starts_at)}</b> <bdi>{nameOf(item)}</bdi>
                     </span>
                   ))}
                   {items.length > CHIPS && <span className="ev-more">+{items.length - CHIPS}</span>}
@@ -605,7 +611,7 @@ const MIN_BLOCK_PX = 24
  * with one event at 22:00 is not a screen of empty morning.
  */
 function Timeline({ dates, days, ctx, hourPx, onOpenDay }) {
-  const { t, time, now, today, zone, hour12, clock, dayLabel, color } = ctx
+  const { t, time, now, today, zone, hour12, clock, dayLabel, color, nameOf } = ctx
   const pxPerMin = hourPx / 60
   const layouts = dates.map((day) => layoutDay(days.get(day) ?? [], zone, { minMinutes: MIN_BLOCK_PX / pxPerMin }))
   const nowMin = dates.includes(today) ? minuteOfDay(new Date(now).toISOString(), zone) : null
@@ -663,7 +669,7 @@ function Timeline({ dates, days, ctx, hourPx, onOpenDay }) {
                   width: `calc(${100 / b.cols}% - 4px)`,
                 }
                 const on = isOn(item, now)
-                const label = `${clock(item.starts_at)} ${item.name}${on ? ` · ${t('events.on_now')}` : ''}${item.moved ? ` · ${t('events.moved')}` : ''}`
+                const label = `${clock(item.starts_at)} ${nameOf(item)}${on ? ` · ${t('events.on_now')}` : ''}${item.moved ? ` · ${t('events.moved')}` : ''}`
                 const Block = onOpenDay ? 'button' : 'div'
                 return (
                   <Block
@@ -680,7 +686,7 @@ function Timeline({ dates, days, ctx, hourPx, onOpenDay }) {
                     onClick={onOpenDay ? () => onOpenDay(day) : undefined}
                   >
                     {iconSize > 0 && <Icon event={item} size={iconSize} />}
-                    <b>{clock(item.starts_at)}</b> <span>{item.name}</span>
+                    <b>{clock(item.starts_at)}</b> <bdi>{nameOf(item)}</bdi>
                   </Block>
                 )
               })}

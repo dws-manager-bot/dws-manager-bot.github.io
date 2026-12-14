@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import App from '../src/App.jsx'
 import { I18nProvider } from '../src/i18n/I18n.jsx'
+import { languageOf } from '../src/i18n/languages.js'
 import Planner from '../src/alliance/planner/Planner.jsx'
 import AllianceEvents from '../src/alliance/events/Events.jsx'
 import Calculators from '../src/alliance/calculators/Calculators.jsx'
@@ -28,7 +29,15 @@ window.addEventListener('unhandledrejection', (e) => { document.title = 'REJECT:
 
 // `&clock=12` opens on a 12-hour clock, as if picked in the header.
 applyClock(new URLSearchParams(location.search).get('clock'))
-// `&lang=ko` reads a page in another language, as a member would.
+// `&lang=ko` reads a page in another language, as a member would. The app
+// shell turns the document right-to-left for Arabic; a lone page needs it here.
+{
+  const code = new URLSearchParams(location.search).get('lang')
+  if (code) {
+    document.documentElement.lang = code
+    document.documentElement.dir = languageOf(code).dir ?? 'ltr'
+  }
+}
 createRoot(document.getElementById('root')).render(<I18nProvider><Page user={user} /></I18nProvider>)
 
 /* Drive the interactions the DOM dump cannot: open a row, then press one of
@@ -47,6 +56,28 @@ if (act) {
       setTimeout(() => { document.title = 'done:' + act }, 200)
     }, 200)
   }, 300)
+}
+
+/* `p=events&act=edit&row=N&names=1` also opens the form's Translations. */
+if (which === 'events' && new URLSearchParams(location.search).get('names')) {
+  setTimeout(() => document.querySelector('.names-i18n')?.setAttribute('open', ''), 900)
+}
+
+/* `p=aevents&view=week&act=share` opens the week picture; `&imglang=ar` then
+   picks the picture's own language, which may differ from the page's. */
+if (which === 'aevents' && act === 'share') {
+  setTimeout(() => {
+    document.querySelector('.ev-share')?.click()
+    const imglang = new URLSearchParams(location.search).get('imglang')
+    setTimeout(() => {
+      const pick = document.querySelector('.evs select')
+      if (pick && imglang) {
+        const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set
+        set.call(pick, imglang)
+        pick.dispatchEvent(new Event('change', { bubbles: true }))
+      }
+    }, 200)
+  }, 600)
 }
 
 /* The BGB panels need driving too: one opens a recorded battle's cards, the

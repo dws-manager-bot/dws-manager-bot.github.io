@@ -14,6 +14,7 @@ import { formatAt } from '../../lib/clock.js'
 import { SERVER_ZONE } from '../../lib/zones.js'
 import { artFor } from './art.js'
 import { endsOn } from './calendar.js'
+import { eventName } from './eventName.js'
 import { endsAt } from './schedule.js'
 
 export const SITE = 'pou.migrate413.com/events'
@@ -64,9 +65,10 @@ export function rangeText(dates, locale) {
 /**
  * Everything the picture says. `days` is the page's map of day → items, with
  * the events the reader hid already left out; `color(item)` is the
- * calendar's color for it.
+ * calendar's color for it. `lang` is the picture's language, which names the
+ * events: it can differ from the page's.
  */
-export function weekModel({ dates, days, zone, locale, dir = 'ltr', t, time, color, zoneName, showEmpty = true }) {
+export function weekModel({ dates, days, zone, locale, lang, dir = 'ltr', t, time, color, zoneName, showEmpty = true }) {
   const dateText = (day, options) => {
     try {
       return new Intl.DateTimeFormat(locale, { timeZone: 'UTC', ...options }).format(noonUtc(day))
@@ -96,7 +98,7 @@ export function weekModel({ dates, days, zone, locale, dir = 'ltr', t, time, col
         const art = artFor(item)
         return {
           id: `${item.event_id}-${item.starts_at}`,
-          name: item.name,
+          name: eventName(item, lang),
           color: color(item),
           when: whenText(item, zone, time),
           note: item.moved ? `${t('events.moved')}${item.note ? ` · ${item.note}` : ''}` : '',

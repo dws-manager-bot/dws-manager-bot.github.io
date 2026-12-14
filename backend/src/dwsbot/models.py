@@ -461,6 +461,9 @@ class EventDefinition(Base, TimestampMixin):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     key: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
+    # The name in the members' other languages, {"ko": "...", "ar": "..."}.
+    # English is `name`, and a language with no entry shows it.
+    name_i18n: Mapped[dict | None] = mapped_column(JSONB)
     description: Mapped[str | None] = mapped_column(Text)
     enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 

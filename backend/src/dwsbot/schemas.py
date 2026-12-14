@@ -131,9 +131,18 @@ class AnnouncementOut(ORMModel, AnnouncementBase):
 
 # -------------------------------------------------------------------- events
 
+# The alliance pages' languages other than English (frontend/src/i18n/languages.js):
+# an event name can be given in each. English is the event's own `name`.
+EVENT_NAME_LANGUAGES = frozenset({
+    "ko", "ja", "zh-Hans", "zh-Hant", "de", "fr", "it", "es", "pt", "ru", "tr", "ar",
+    "th", "vi", "id",
+})
+EVENT_NAME_MAX = 120
+
+
 class EventBase(BaseModel):
     key: str = Field(..., min_length=1, max_length=64, pattern=r"^[a-z0-9][a-z0-9\-_]*$")
-    name: str = Field(..., min_length=1, max_length=120)
+    name: str = Field(..., min_length=1, max_length=EVENT_NAME_MAX)
     description: str | None = None
     enabled: bool = True
     schedule_type: str = Field("weekly", pattern=r"^(weekly|rotation|fixed)$")
@@ -234,6 +243,8 @@ class UpcomingOut(BaseModel):
     # events in id order, so every member sees the same color for it whatever
     # dates they are looking at.
     color: int = 0
+    # The name in the reader's language where the admins gave one; else `name`.
+    name_i18n: dict[str, str] | None = None
 
 
 class OccurrenceOverrideIn(BaseModel):
@@ -248,7 +259,29 @@ class OccurrenceOverrideIn(BaseModel):
 
 
 class EventCreate(EventBase):
-    pass
+    # Input rules only, so here and not on EventBase: a stored row is read back
+    # through EventOut whatever the language list says by then.
+    name_i18n: dict[str, str | None] | None = None
+
+    @field_validator("name_i18n")
+    @classmethod
+    def _valid_translations(cls, v):
+        """Known languages only; blanks dropped, since a blank means "use English"."""
+        if not v:
+            return None
+        unknown = sorted(set(v) - EVENT_NAME_LANGUAGES)
+        if unknown:
+            raise ValueError(
+                f"name_i18n has no language {', '.join(unknown)}; use one of "
+                f"{', '.join(sorted(EVENT_NAME_LANGUAGES))} (English is `name`)"
+            )
+        names = {lang: (text or "").strip() for lang, text in v.items()}
+        too_long = sorted(lang for lang, text in names.items() if len(text) > EVENT_NAME_MAX)
+        if too_long:
+            raise ValueError(
+                f"name_i18n {', '.join(too_long)} is longer than {EVENT_NAME_MAX} characters"
+            )
+        return {lang: text for lang, text in names.items() if text} or None
 
 
 class AuditOut(BaseModel):
@@ -268,6 +301,7 @@ class EventOut(ORMModel, EventBase):
     # shape of a definition rather than a moment in time, so a stored row that
     # satisfied them at write time still satisfies them at read time.
     id: int
+    name_i18n: dict[str, str] | None = None
     upcoming: list[datetime] = []
     created_by_name: str | None = None
     updated_by_name: str | None = None

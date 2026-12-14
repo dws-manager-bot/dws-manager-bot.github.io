@@ -62,6 +62,7 @@ async def upcoming(
             event_id=defn.id,
             key=defn.key,
             name=defn.name,
+            name_i18n=defn.name_i18n or None,
             starts_at=o.starts_at,
             duration_minutes=defn.duration_minutes,
             moved=o.moved,
@@ -105,7 +106,10 @@ async def update_event(event_id: int, payload: EventCreate, session: DbSession, 
     defn = await session.get(EventDefinition, event_id)
     if defn is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such event")
-    for field, value in payload.model_dump().items():
+    # A client from before translations sends no name_i18n at all; that keeps
+    # the ones stored rather than wiping them. An explicit null clears them.
+    keep = set() if "name_i18n" in payload.model_fields_set else {"name_i18n"}
+    for field, value in payload.model_dump(exclude=keep).items():
         setattr(defn, field, value)
     defn.updated_by_id = user.discord_id
     defn.updated_by_name = user.username

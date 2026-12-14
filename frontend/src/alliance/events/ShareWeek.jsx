@@ -111,6 +111,7 @@ export default function ShareWeek({
       days: bucket(list, zone),
       zone,
       locale: language.locale,
+      lang: language.code,
       dir: language.dir ?? 'ltr',
       t: it,
       time: timeWriter({ zone, locale: language.locale, clock: opts.clock }),
