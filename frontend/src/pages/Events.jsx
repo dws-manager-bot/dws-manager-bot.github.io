@@ -6,6 +6,7 @@ import Occurrences from '../components/Occurrences.jsx'
 import { briefWhen } from '../lib/when.js'
 import { withServerTime } from '../lib/servertime.js'
 import DateTimeField from '../components/DateTimeField.jsx'
+import { useI18n } from '../i18n/I18n.jsx'
 import TimezoneField from '../components/TimezoneField.jsx'
 import { zonedToIso } from '../lib/tz.js'
 import ListSection from '../components/ListSection.jsx'
@@ -97,6 +98,7 @@ const formOf = (row) => ({
 })
 
 export default function Events() {
+  const { zone } = useI18n()
   const [rows, setRows] = useState([])
   const [form, setForm] = useState(null)
   const [preview, setPreview] = useState([])
@@ -553,7 +555,7 @@ export default function Events() {
     <div className="page">
       <div className="page-head">
         <h2>Event schedule</h2>
-        <button className="btn primary" onClick={() => { setForm({ ...EMPTY }); setPreview([]) }}>
+        <button className="btn primary" onClick={() => { setForm({ ...EMPTY, timezone: zone }); setPreview([]) }}>
           New event
         </button>
       </div>

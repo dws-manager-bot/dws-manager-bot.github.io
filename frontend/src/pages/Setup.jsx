@@ -3,6 +3,7 @@ import { api } from '../lib/api.js'
 import Banner from '../components/Banner.jsx'
 import DateTimeField from '../components/DateTimeField.jsx'
 import TimezoneField from '../components/TimezoneField.jsx'
+import { useI18n } from '../i18n/I18n.jsx'
 import { zonedToIso } from '../lib/tz.js'
 import { REPEATS } from '../lib/schedule.js'
 import EmbedPreview from '../components/EmbedPreview.jsx'
@@ -63,8 +64,10 @@ const BLANK_ANN = {
 
 export default function Setup({ onDone }) {
   const [step, setStep] = useState(0)
-  const [ev, setEv] = useState({ ...BLANK_EVENT })
-  const [ann, setAnn] = useState({ ...BLANK_ANN })
+  // New sets start in the zone picked at the top right (Seoul, ST, …).
+  const { zone } = useI18n()
+  const [ev, setEv] = useState({ ...BLANK_EVENT, timezone: zone })
+  const [ann, setAnn] = useState({ ...BLANK_ANN, timezone: zone })
   const [channels, setChannels] = useState([])
   const bodyRef = useRef(null)
   const [dates, setDates] = useState([])
@@ -176,7 +179,7 @@ export default function Setup({ onDone }) {
           )}
           <div className="row" style={{ justifyContent: 'center', marginTop: 18 }}>
             <button className="btn primary" onClick={() => {
-              setDone(null); setStep(0); setEv({ ...BLANK_EVENT }); setAnn({ ...BLANK_ANN })
+              setDone(null); setStep(0); setEv({ ...BLANK_EVENT, timezone: zone }); setAnn({ ...BLANK_ANN, timezone: zone })
             }}>
               Set up another
             </button>

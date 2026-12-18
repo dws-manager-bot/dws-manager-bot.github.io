@@ -11,12 +11,14 @@ import TimeToken from '../components/TimeToken.jsx'
 import ListSection from '../components/ListSection.jsx'
 import EditorPanel from '../components/EditorPanel.jsx'
 import { copyName, groupRows } from '../lib/grouping.js'
+import { useI18n } from '../i18n/I18n.jsx'
 import ScheduleBuilder from '../components/ScheduleBuilder.jsx'
 import DateTimeField, { nextRoundedNow, toDateTimeStr } from '../components/DateTimeField.jsx'
 import { formatAt } from '../lib/clock.js'
 
-function blankForm() {
-  return { ...EMPTY, run_at: toDateTimeStr(nextRoundedNow()) }
+// A new form starts in the zone picked at the top right (Seoul, ST, …).
+function blankForm(timezone) {
+  return { ...EMPTY, timezone, run_at: toDateTimeStr(nextRoundedNow()) }
 }
 
 const EMPTY = {
@@ -71,6 +73,7 @@ function toPayload(form) {
 }
 
 export default function Announcements() {
+  const { zone } = useI18n()
   const [rows, setRows] = useState([])
   const [channels, setChannels] = useState([])
   const [events, setEvents] = useState([])
@@ -447,7 +450,7 @@ export default function Announcements() {
     <div className="page">
       <div className="page-head">
         <h2>Scheduled announcements</h2>
-        <button className="btn primary" onClick={() => setForm(blankForm())}>
+        <button className="btn primary" onClick={() => setForm(blankForm(zone))}>
           New announcement
         </button>
       </div>
