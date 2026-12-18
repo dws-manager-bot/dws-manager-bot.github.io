@@ -161,7 +161,8 @@ class GiftCodes(commands.Cog):
             f"✅ {head} **{account.name}** (`{account.uid}`). Auto-redeem is on for it: "
             "I'm redeeming the live codes now, and every new one as it's posted. "
             "If the game ever stops accepting this login, I'll DM you to scan again.\n"
-            "Another account? Run `/giftcode login` again and scan with that one.",
+            "Another account? Run `/giftcode login` again and scan with that one.\n"
+            "Want the store's free daily rewards claimed too? `/autoclaim on` (optional).",
         )
 
     @group.command(name="accounts", description="Your game accounts that get gift codes")
@@ -450,7 +451,8 @@ def account_line(account: GameAccount) -> str:
         state = "paused"
     else:
         state = "✅ redeeming"
-    return f"• **{account.label}** (`{account.game_uid}`) — {state}"
+    claims = "on" if account.auto_claim else "off (`/autoclaim on`)"
+    return f"• **{account.label}** (`{account.game_uid}`) — {state} · daily auto-claim {claims}"
 
 
 async def setup(bot: commands.Bot) -> None:
