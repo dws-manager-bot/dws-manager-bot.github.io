@@ -6,7 +6,8 @@ every code is redeemed for it. One Discord account may hold several game
 accounts, a main and its alts; `/giftcode accounts` lists them and
 `/giftcode remove` drops one. Codes come from the followed channels in GIFT_CODE_CHANNEL_IDS,
 as Discord pushes each post to the bot, with a short catch-up after any
-reconnect for posts made while it was away. Whatever is still owed is retried
+reconnect for posts made while it was away, and from the game's own website news,
+which is polled (see `sitecodes`). Whatever is still owed is retried
 every few hours, which is also when an expired login is found and its owner is
 told, once, to scan again.
 
@@ -25,7 +26,7 @@ import httpx
 from discord import app_commands
 from discord.ext import commands, tasks
 
-from ... import gamelogin, giftcodes
+from ... import gamelogin, giftcodes, sitecodes
 from ...config import get_settings
 from ...db import SessionLocal, get_sessionmaker
 from ...gamelogin import AccountTaken, LoginError, TooMany
@@ -53,6 +54,7 @@ class GiftCodes(commands.Cog):
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
         self.settings = get_settings()
+        self.site_watch = sitecodes.SiteWatch()
 
     async def cog_load(self) -> None:
         giftcodes.login_lost = self.tell_login_lost
@@ -61,9 +63,11 @@ class GiftCodes(commands.Cog):
             giftcodes.announce = self.post_code
             giftcodes.announce_closed = self.mark_closed
         self.retry.start()
+        self.site.start()
 
     async def cog_unload(self) -> None:
         self.retry.cancel()
+        self.site.cancel()
         giftcodes.login_lost = None
         giftcodes.results_ready = None
         giftcodes.announce = None
@@ -253,7 +257,7 @@ class GiftCodes(commands.Cog):
             codes = extract_codes(post_text(message))
             if codes:
                 name = getattr(message.channel, "name", str(message.channel.id))
-                new = await ingest(get_sessionmaker(), codes, name)
+                new = await ingest(get_sessionmaker(), codes, f"#{name}")
                 if new:
                     log.info("gift codes from #%s: %s", name, ", ".join(new))
                 added += new
@@ -265,6 +269,26 @@ class GiftCodes(commands.Cog):
     async def retry(self) -> None:
         giftcodes.request_run()
 
+    @tasks.loop(minutes=sitecodes.BUSY_MINUTES)
+    async def site(self) -> None:
+        """Look at the official site's news for a new code."""
+        now = datetime.now(UTC)
+        try:
+            async with httpx.AsyncClient(timeout=15) as client:
+                added = await self.site_watch.poll(client, get_sessionmaker(), now)
+        except Exception:
+            # A tasks.loop outlives only the network errors it knows; anything
+            # else, a database error say, would end it for good.
+            log.exception("reading gift codes from the official site failed")
+            added = []
+        if added:
+            log.info("gift codes from the official site: %s", ", ".join(added))
+            giftcodes.request_run()
+        # Every 15 minutes on the code's days, hourly otherwise. Changed from
+        # inside the body, it times the next poll from this one.
+        self.site.change_interval(minutes=sitecodes.poll_minutes(now))
+
+    @site.before_loop
     @retry.before_loop
     async def _wait_until_ready(self) -> None:
         await self.bot.wait_until_ready()

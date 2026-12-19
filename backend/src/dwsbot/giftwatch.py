@@ -43,9 +43,14 @@ def is_recent(posted: datetime, now: datetime) -> bool:
 
 
 async def ingest(
-    maker: async_sessionmaker[AsyncSession], codes: list[str], channel: str
+    maker: async_sessionmaker[AsyncSession], codes: list[str], note: str,
+    source: str = "discord",
 ) -> list[str]:
-    """Store the codes not already listed. Returns the ones that were new."""
+    """Store the codes not already listed. Returns the ones that were new.
+
+    `note` says where the code was seen ("#official-gift-code"); the
+    #gift-codes post shows it.
+    """
     added: list[str] = []
     async with maker() as session:
         for code in codes:
@@ -56,7 +61,7 @@ async def ingest(
             if clash is not None or code.lower() in (a.lower() for a in added):
                 continue
             session.add(GiftCode(
-                code=code, source="discord", note=f"#{channel}", created_by_name="PoU Bot",
+                code=code, source=source, note=note, created_by_name="PoU Bot",
             ))
             added.append(code)
         await session.commit()

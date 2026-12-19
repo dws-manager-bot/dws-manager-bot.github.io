@@ -108,9 +108,9 @@ async def stored(db):
 
 
 async def test_new_codes_are_stored_once_whoever_posts_them(db):
-    assert await ingest(db, ["ITSDECEMBER"], "official-gift-code") == ["ITSDECEMBER"]
+    assert await ingest(db, ["ITSDECEMBER"], "#official-gift-code") == ["ITSDECEMBER"]
     # ATLANTIS reposts the official code, in another case for good measure.
-    assert await ingest(db, ["itsdecember", "FROST2"], "atlantis-gift-code") == ["FROST2"]
+    assert await ingest(db, ["itsdecember", "FROST2"], "#atlantis-gift-code") == ["FROST2"]
     assert await stored(db) == [
         ("ITSDECEMBER", "discord", "#official-gift-code"),
         ("FROST2", "discord", "#atlantis-gift-code"),
@@ -121,7 +121,7 @@ async def test_a_code_typed_in_by_hand_is_not_added_again(db):
     async with db() as s:
         s.add(GiftCode(code="CROW21", source="manual"))
         await s.commit()
-    assert await ingest(db, ["CROW21"], "official-gift-code") == []
+    assert await ingest(db, ["CROW21"], "#official-gift-code") == []
     assert await stored(db) == [("CROW21", "manual", None)]
 
 
