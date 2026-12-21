@@ -145,12 +145,12 @@ def test_runs_take_turns_from_the_reference_run():
     ]
 
 
-def test_a_sunday_23_turn_runs_at_19_and_the_next_run_is_23():
-    got = _times(_round2(), datetime(2026, 11, 14, tzinfo=ST), 12)
+def test_a_sunday_23_turn_runs_at_19_and_is_made_up_after():
+    got = _times(_round2(), datetime(2026, 11, 14, tzinfo=ST), 17)
     assert got == [
         ("2026-11-16", "Mon 19:00"),
         ("2026-11-19", "Thu 23:00"),
-        ("2026-11-22", "Sun 19:00"),     # its turn anyway
+        ("2026-11-22", "Sun 19:00"),     # its turn anyway: nothing owed
         ("2026-11-25", "Wed 23:00"),
         ("2026-11-28", "Sat 19:00"),
         ("2026-12-01", "Tue 23:00"),
@@ -159,7 +159,32 @@ def test_a_sunday_23_turn_runs_at_19_and_the_next_run_is_23():
         ("2026-12-10", "Thu 19:00"),
         ("2026-12-13", "Sun 19:00"),     # a 23:00 turn, moved by the Sunday rule
         ("2026-12-16", "Wed 23:00"),     # follows the 19:00 it actually ran at
-        ("2026-12-19", "Sat 19:00"),
+        ("2026-12-19", "Sat 23:00"),     # the 23:00 Sunday took, made up
+        ("2026-12-22", "Tue 19:00"),
+        ("2026-12-25", "Fri 23:00"),
+        ("2026-12-28", "Mon 19:00"),
+        ("2026-12-31", "Thu 23:00"),
+        ("2027-01-03", "Sun 19:00"),     # its turn this time
+    ]
+
+
+def test_each_time_is_run_equally_often_across_the_sunday_rule():
+    # The rule now bites every other Sunday the rotation meets: 42 days, 14 runs.
+    got = _times(_round2(), datetime(2026, 12, 13, tzinfo=ST), 14)
+    hours = [t[1][-5:] for t in got]
+    assert hours.count("23:00") == hours.count("19:00") == 7
+    assert all(not (day.startswith("Sun") and day.endswith("23:00")) for _, day in got)
+
+
+def test_round2_from_its_new_reference_date():
+    """The definition as stored from 2026-12-21: that night's run is 23:00."""
+    got = _times(_round2(reference_date=datetime(2026, 12, 21, tzinfo=ST)),
+                 datetime(2026, 12, 21, tzinfo=ST), 7)
+    assert got == [
+        ("2026-12-21", "Mon 23:00"), ("2026-12-24", "Thu 19:00"),
+        ("2026-12-27", "Sun 19:00"), ("2026-12-30", "Wed 23:00"),
+        ("2027-01-02", "Sat 23:00"), ("2027-01-05", "Tue 19:00"),
+        ("2027-01-08", "Fri 23:00"),
     ]
 
 

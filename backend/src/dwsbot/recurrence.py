@@ -72,6 +72,13 @@ def start_times(
     a weekday rule moves a 23:00 turn to 19:00, the run after it is the 23:00
     one, not a second 19:00. Runs before the reference date have no history to
     follow; they take turns by count alone.
+
+    A turn a weekday rule moves is also owed back: the next run whose turn is
+    another time runs at the moved one instead, so over time each time is run
+    as often as the others. Round 2 goes Thu 19:00, Sun 19:00 (a 23:00 turn,
+    moved), Wed 23:00, Sat 23:00 (the one owed), Tue 19:00. The alliance asked
+    for that on 2026-12-21; the definition's reference date moved to that day
+    so the runs before it keep the times they actually had.
     """
     by_weekday = {int(k): _parse_hhmm(v) for k, v in (weekday_times or {}).items()}
     turns = [_parse_hhmm(start_time), *(_parse_hhmm(t) for t in alternate_times or [])]
@@ -81,11 +88,20 @@ def start_times(
 
     walked: dict[date, time] = {}
     state = {"at": reference_date, "turn": 0}
+    owed: list[time] = []           # turns a weekday rule took, still to be run
 
     def walk_to(target: date) -> None:
         while state["at"] <= target:
             d = state["at"]
-            ran = by_weekday.get(d.weekday(), turns[state["turn"]])
+            turn = turns[state["turn"]]
+            if d.weekday() in by_weekday:
+                ran = by_weekday[d.weekday()]
+                if ran != turn:
+                    owed.append(turn)
+            elif owed and owed[0] != turn:
+                ran = owed.pop(0)
+            else:
+                ran = turn
             walked[d] = ran
             state["turn"] = (turns.index(ran) if ran in turns else state["turn"]) + 1
             state["turn"] %= len(turns)
