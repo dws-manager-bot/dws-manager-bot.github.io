@@ -1,9 +1,9 @@
 """Claiming the game store's free daily rewards, for members who opted in.
 
 The store (pay.darkwar-survival.com, the same one `/giftcode login` signs in
-to) hands out three kinds of free rewards, each claimed with a button on its
-page. Every button is one POST, read from the store's own script on 2026-12-18
-and tried live on the owner's account that day:
+to) hands out four kinds of free rewards, each claimed with a button on its
+page. Every button is one POST, read from the store's own script and tried live
+on the owner's account (2026-12-18; the Member Center on 2026-12-30):
 
 - **7-day check-in** (`getday7_new` / `sendday7_new`). Each day's `status` is
   2 claimed, 1 ready, -1 missed, 0 locked. A missed day can be made up, but
@@ -17,6 +17,14 @@ and tried live on the owner's account that day:
   ones are visits, done by loading a page's data: the shop (`getshop`), the
   member center (`getvip`) and the login itself (`task.php`, which the store's
   page sends when someone logs in; sent here too, untried).
+- **Member Center packs** (`getvip` / `sendvip`), by membership level (`vlevel`).
+  Here `status` is 1 claimed and **0 not claimed, for every level, reached or
+  not**, so the level is checked too. The weekly pack (`rewardWeekConfig`, back
+  every Monday) is claimed for the member's own level only; the one-time level
+  packs (`rewardForeverConfig`) for each level reached. The page is read daily
+  anyway, for its visit task, so `sendvip` goes out only when a pack is waiting:
+  once a week for most. A pack already claimed answers with an empty body.
+  The one-time claim (`type: "forever"`) is from the script, not tried live.
 
 Every call is a POST of JSON with the game id in a `Usertoken` header and the
 id, the login token (`uuid`) and `fromkoc` in the body. The token is the same
@@ -106,6 +114,7 @@ class Claimed:
     checkin: list[tuple[int, int | None]] = field(default_factory=list)   # (day, points)
     passes: list[tuple[str, int]] = field(default_factory=list)          # (tier, day)
     tasks: list[tuple[str, int | None]] = field(default_factory=list)    # (task id, points)
+    packs: list[tuple[str, int]] = field(default_factory=list)           # (week|forever, level)
     points_before: int | None = None
     points_after: int | None = None
     login_refused: bool = False
@@ -113,7 +122,33 @@ class Claimed:
 
     @property
     def anything(self) -> bool:
-        return bool(self.checkin or self.passes or self.tasks)
+        return bool(self.checkin or self.passes or self.tasks or self.packs)
+
+
+def packs_ready(vip: object) -> list[tuple[str, int]] | None:
+    """The Member Center packs waiting for this account, or None if unreadable.
+
+    The store shows packs of levels not reached yet as unclaimed too, so the
+    level decides: the weekly pack of the account's own level, and the one-time
+    packs up to it.
+    """
+    if not isinstance(vip, dict) or not isinstance(vip.get("rewardWeekConfig"), list):
+        return None
+    level = _int(vip.get("vlevel"))
+    if level is None:
+        return None
+
+    def unclaimed(rows: object) -> list[int]:
+        return [
+            n for row in (rows if isinstance(rows, list) else [])
+            if isinstance(row, dict) and _int(row.get("status")) == 0
+            and (n := _int(row.get("id"))) is not None
+        ]
+
+    return (
+        [("week", n) for n in unclaimed(vip["rewardWeekConfig"]) if n == level]
+        + [("forever", n) for n in unclaimed(vip.get("rewardForeverConfig")) if n <= level]
+    )
 
 
 class _Refused(Exception):
@@ -180,7 +215,7 @@ async def claim_account(
         shop = await call("getshop.php")
         if got.points_before is None and isinstance(shop, dict):
             got.points_before = _int(shop.get("score"))
-        await call("getvip.php", lang=LANG)
+        vip = await call("getvip.php", lang=LANG)
         tasks = await call("gettask_new.php", lang=LANG)
         if isinstance(tasks, list):
             for task in tasks:
@@ -193,6 +228,17 @@ async def claim_account(
                     got.problems.append(f"task {task['id']}: {_code(res)}")
         else:
             got.problems.append("tasks: unreadable")
+
+        # 4. The Member Center's packs, from the page the visit above loaded.
+        ready = packs_ready(vip)
+        if ready is None:
+            got.problems.append("member center: unreadable")
+        for kind, level in ready or []:
+            res = await call("sendvip.php", vlevel=level, type=kind, lang=LANG)
+            if ok(res):
+                got.packs.append((kind, level))
+            else:
+                got.problems.append(f"{kind} pack level {level}: {_code(res)}")
 
         # Points now, from the shop, which is where they are spent.
         shop = await call("getshop.php")

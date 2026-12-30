@@ -610,8 +610,8 @@ class GameAccount(Base, TimestampMixin):
     auto_redeem: Mapped[bool] = mapped_column(
         Boolean, default=True, server_default=true(), nullable=False
     )
-    # The daily store claims (7-day check-in, special pass, point tasks): opt-in,
-    # so a member who logged in for gift codes is never surprised by them.
+    # The daily store claims (7-day check-in, special pass, point tasks, Member
+    # Center packs): opt-in, so a member who logged in for gift codes is never surprised by them.
     # `/giftcode login` leaves it alone; only `/autoclaim on` sets it.
     auto_claim: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=false(), nullable=False

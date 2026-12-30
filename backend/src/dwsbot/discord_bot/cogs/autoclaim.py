@@ -5,9 +5,10 @@ login`), but a member who logged in for gift codes did not agree to anything
 else, so daily claims start off and each person turns them on here.
 
 Once a day, a few minutes after the store's 00:00 server-time reset, every
-opted-in account gets its 7-day check-in, the special pass's "Claim all" and
-its ready point tasks claimed (see `storeclaims`), and its owner a DM saying
-what came in. Turning it on claims right away, so nobody waits for tomorrow.
+opted-in account gets its 7-day check-in, the special pass's "Claim all", its
+ready point tasks and its Member Center packs claimed (see `storeclaims`), and
+its owner a DM saying what came in. Turning it on claims right away, so nobody
+waits for tomorrow.
 """
 from __future__ import annotations
 
@@ -33,6 +34,8 @@ WHAT = (
     "• **7-day check-in**: today's free check-in (never a paid make-up)\n"
     "• **Special pass**: \"Claim all\" (the free track, or the ones you bought)\n"
     "• **Point tasks**: daily, weekly and achievement rewards that are ready\n"
+    "• **Member Center**: the weekly pack of your membership level, and the one-time "
+    "pack of each level you reach\n"
     "I never buy anything and never spend your points. You get a DM whenever "
     "something is claimed."
 )
@@ -186,6 +189,9 @@ def claimed_lines(got: storeclaims.Claimed) -> list[str]:
                          + ", ".join(str(d) for d in sorted(days)))
     for task, points in got.tasks:
         lines.append(f"✅ {storeclaims.TASK_NAMES.get(task, task)}{_points(points)}")
+    for kind, level in got.packs:
+        name = {"week": "Weekly Privilege Pack", "forever": "Membership Level Pack"}.get(kind, kind)
+        lines.append(f"✅ Member Center: {name} (level {level})")
     if got.points_after is not None:
         before = (f"{got.points_before:,} → " if got.points_before is not None
                   and got.points_before != got.points_after else "")
@@ -221,7 +227,7 @@ def status_line(account, last) -> str:
         if got.login_refused:
             line += f" · last run {stamp}: login refused"
         elif got.anything:
-            n = len(got.checkin) + len(got.passes) + len(got.tasks)
+            n = len(got.checkin) + len(got.passes) + len(got.tasks) + len(got.packs)
             line += f" · last run {stamp}: {n} claimed"
         else:
             line += f" · last run {stamp}: nothing ready"

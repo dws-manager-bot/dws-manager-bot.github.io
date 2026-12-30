@@ -2,8 +2,9 @@
 
 The store is a scripted stand-in, keyed by page. What matters: only ready
 check-in days are claimed and never as a paid make-up; the pass is claimed with
-"Claim all"; tasks are claimed after the visits that make them ready; nobody is
-claimed for without opting in; and a refused login stops that account only.
+"Claim all"; tasks are claimed after the visits that make them ready; Member Center
+packs only for levels the account has reached; nobody is claimed for without opting in;
+and a refused login stops that account only.
 """
 from __future__ import annotations
 
@@ -45,6 +46,16 @@ TASKS_BEFORE = [
 ]
 
 
+def member(level=5, *, week_claimed=(), forever_claimed=(4, 5)):
+    """getvip.php as the store sends it: no code, every unreached level "unclaimed"."""
+    return {
+        "vlevel": level, "total": 184850,
+        "rewardWeekConfig": [{"id": n, "status": int(n in week_claimed)} for n in range(16)],
+        "rewardForeverConfig": [{"id": n, "status": int(n in forever_claimed)}
+                                for n in range(4, 16)],
+    }
+
+
 class Store:
     """Answers each page from a script; remembers every call, body and all."""
 
@@ -57,7 +68,8 @@ class Store:
                                                 {"tier": "free", "day": 8}]},
             "task.php": {"code": 0},
             "getshop.php": {"score": 3655},
-            "getvip.php": {"code": 0},
+            "getvip.php": member(week_claimed=(5,)),
+            "sendvip.php": {"code": 0, "status": 1},
             "gettask_new.php": TASKS_BEFORE,
             "sendtask_new.php": {"code": 0},
             **{k.replace("_php", ".php"): v for k, v in pages.items()},
@@ -160,6 +172,52 @@ async def test_an_unreadable_answer_is_noted_and_the_rest_still_claimed():
     assert got.checkin == []
     assert got.passes and got.tasks
     assert got.problems == ["check-in: unreadable"]
+
+
+async def test_the_weekly_pack_is_claimed_for_the_members_own_level_only():
+    store = Store(getvip_php=member(5))
+    got = await claim(store)
+    assert store.sent("sendvip.php") == [
+        {"uid": UID_A, "uuid": TOKEN, "fromkoc": "", "vlevel": 5, "type": "week", "lang": "en"}]
+    assert got.packs == [("week", 5)]
+    assert got.problems == []
+
+
+async def test_level_0_has_a_weekly_pack_too():
+    store = Store(getvip_php=member(0, forever_claimed=()))
+    got = await claim(store)
+    assert got.packs == [("week", 0)]
+
+
+async def test_a_weekly_pack_already_claimed_sends_nothing():
+    store = Store(getvip_php=member(5, week_claimed=(5,)))
+    got = await claim(store)
+    assert store.sent("sendvip.php") == []
+    assert got.packs == []
+    assert len(store.sent("getvip.php")) == 1
+
+
+async def test_one_time_packs_are_claimed_up_to_the_level_reached():
+    store = Store(getvip_php=member(6, week_claimed=(6,), forever_claimed=(4,)))
+    got = await claim(store)
+    assert got.packs == [("forever", 5), ("forever", 6)]
+
+
+async def test_a_pack_the_store_does_not_give_is_noted_not_reported():
+    store = Store(getvip_php=member(5), sendvip_php=None)      # an empty body
+    got = await claim(store)
+    assert got.packs == []
+    assert got.problems == ["week pack level 5: None"]
+    assert got.points_after == 3655
+
+
+async def test_an_unreadable_member_center_claims_no_pack():
+    for answer in (None, {"code": 1}, {"rewardWeekConfig": [{"id": 0, "status": 0}]}):
+        store = Store(getvip_php=answer)
+        got = await claim(store)
+        assert store.sent("sendvip.php") == []
+        assert got.problems == ["member center: unreadable"]
+        assert got.checkin and got.tasks
 
 
 # ------------------------------------------------------------- who and when
@@ -353,12 +411,15 @@ def test_the_message_says_what_came_in():
     got = storeclaims.Claimed(
         owner=10, account="Goba", game_uid=UID_A, checkin=[(4, 25)],
         passes=[("free", 7), ("free", 8)], tasks=[("viewshop", 15)],
+        packs=[("week", 5), ("forever", 6)],
         points_before=3580, points_after=3655)
     text = claimed_embed([got]).description
     assert "**Goba**" in text
     assert "7-day check-in: Day 4 (+25 points)" in text
     assert "Special pass (free track): days 7, 8" in text
     assert "Visit the Points Shop (+15 points)" in text
+    assert "Weekly Privilege Pack (level 5)" in text
+    assert "Membership Level Pack (level 6)" in text
     assert "3,580 → **3,655**" in text
 
 
