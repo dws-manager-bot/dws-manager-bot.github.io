@@ -6,8 +6,9 @@ every code is redeemed for it. One Discord account may hold several game
 accounts, a main and its alts; `/giftcode accounts` lists them and
 `/giftcode remove` drops one. Codes come from the followed channels in GIFT_CODE_CHANNEL_IDS,
 as Discord pushes each post to the bot, with a short catch-up after any
-reconnect for posts made while it was away, and from the game's own website news,
-which is polled (see `sitecodes`). Whatever is still owed is retried
+reconnect for posts made while it was away; from the game's own website news,
+which is polled (see `sitecodes`); and from two fan sites that list codes those
+miss (see `fancodes`). Whatever is still owed is retried
 every few hours, which is also when an expired login is found and its owner is
 told, once, to scan again.
 
@@ -26,7 +27,7 @@ import httpx
 from discord import app_commands
 from discord.ext import commands, tasks
 
-from ... import gamelogin, giftcodes, sitecodes
+from ... import fancodes, gamelogin, giftcodes, sitecodes
 from ...config import get_settings
 from ...db import SessionLocal, get_sessionmaker
 from ...gamelogin import AccountTaken, LoginError, TooMany
@@ -55,6 +56,7 @@ class GiftCodes(commands.Cog):
         self.bot = bot
         self.settings = get_settings()
         self.site_watch = sitecodes.SiteWatch()
+        self.fan_watch = fancodes.FanWatch()
 
     async def cog_load(self) -> None:
         giftcodes.login_lost = self.tell_login_lost
@@ -64,10 +66,12 @@ class GiftCodes(commands.Cog):
             giftcodes.announce_closed = self.mark_closed
         self.retry.start()
         self.site.start()
+        self.fans.start()
 
     async def cog_unload(self) -> None:
         self.retry.cancel()
         self.site.cancel()
+        self.fans.cancel()
         giftcodes.login_lost = None
         giftcodes.results_ready = None
         giftcodes.announce = None
@@ -288,6 +292,21 @@ class GiftCodes(commands.Cog):
         # inside the body, it times the next poll from this one.
         self.site.change_interval(minutes=sitecodes.poll_minutes(now))
 
+    @tasks.loop(minutes=fancodes.POLL_MINUTES)
+    async def fans(self) -> None:
+        """Look at the two fan sites for a code the official places did not post."""
+        try:
+            async with httpx.AsyncClient(timeout=15) as client:
+                added = await self.fan_watch.poll(client, get_sessionmaker(), datetime.now(UTC))
+        except Exception:
+            # As in `site`: an error the loop does not know would end it for good.
+            log.exception("reading gift codes from the fan sites failed")
+            return
+        if added:
+            log.info("gift codes from the fan sites: %s", ", ".join(added))
+            giftcodes.request_run()
+
+    @fans.before_loop
     @site.before_loop
     @retry.before_loop
     async def _wait_until_ready(self) -> None:

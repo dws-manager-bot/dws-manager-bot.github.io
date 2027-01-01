@@ -658,7 +658,8 @@ class GiftCode(Base, TimestampMixin):
         String(16), default=GiftCodeStatus.ACTIVE.value,
         server_default=GiftCodeStatus.ACTIVE.value, nullable=False,
     )
-    # "manual", "discord" (a followed channel) or "official site" (the game's news).
+    # "manual", "discord" (a followed channel), "official site" (the game's news)
+    # or "fan site" (see fancodes).
     source: Mapped[str] = mapped_column(
         String(16), default="manual", server_default="manual", nullable=False
     )

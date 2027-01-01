@@ -89,8 +89,9 @@ async def test_the_preview_takes_turns_and_keeps_sundays_early(client):
     assert len(runs) == 10
     for before, after in zip(runs, runs[1:], strict=False):
         assert (after.date() - before.date()).days == 3
-        # The turn after a run follows the time it ran at.
-        assert after.hour == (19 if before.hour == 23 else 23) or after.weekday() == 6
+        # 23:00 may repeat: a turn a Sunday took is made up at the next 19:00 (see
+        # test_recurrence, which pins the dates). 19:00 repeats only onto a Sunday.
+        assert before.hour == 23 or after.hour == 23 or after.weekday() == 6
     assert all(run.hour == 19 for run in runs if run.weekday() == 6)
     assert {run.hour for run in runs} == {19, 23}
 
