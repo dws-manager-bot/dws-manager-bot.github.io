@@ -14,11 +14,11 @@ GitHub Pages  ──  pou.migrate413.com                      static backoffice 
 https://dws-api.xronocore.qzz.io                            Cloudflare tunnel, edge TLS
       │
       ▼
-Google Cloud e2-micro `dws-manager`, Docker Compose         one app container
+Oracle Cloud server `free-a1`, k3s namespace `dws-manager`   one app pod
    FastAPI (REST)  +  discord.py (gateway)  +  APScheduler
       │
       ▼
-PostgreSQL 16, compose service `db`                         database `dws_manager`
+PostgreSQL 16 on the same server                            database `dws_manager`
 ```
 
 ## Why the frontend can live on GitHub Pages
@@ -33,7 +33,7 @@ at the edge with a valid certificate, so the SPA calls an HTTPS origin and the
 problem disappears. No port forwarding, no Let's Encrypt renewals.
 
 The bundle holds **no secrets**. The bot token, database password and OAuth
-client secret exist only in `app.env` on the VM. Login runs server-side:
+client secret exist only in a Kubernetes secret on the server. Login runs server-side:
 Discord redirects to the API, the API verifies the caller actually holds an
 admin role in the guild, and only then issues a JWT.
 
@@ -58,7 +58,8 @@ frontend/         Vite + React backoffice → GitHub Pages
   src/passwar/      Pass War map engine (canvas) and its data layer
   src/alliance/     the members' pages: planner, events, calculators, hive map
   src/i18n/         the members' pages' languages; messages/<page>/<code>.json
-deploy/vm/        the VM's Compose project and tunnel config (production)
+deploy/oci/       the Oracle Cloud server's k3s manifests (production)
+deploy/vm/        the retired Google VM's Compose project
 deploy/*.yaml     the retired home k3s manifests
 ```
 
@@ -86,13 +87,12 @@ At <https://discord.com/developers/applications> → **New Application**.
 
 ### 2–4. Run the backend
 
-The backend, its Postgres and its Cloudflare tunnel run as one Docker Compose
-project on a Google Cloud free-tier VM. `deploy/vm/README.md` covers the machine,
-the files beside `compose.yaml` that are never committed, deploying a new
-image, and the way back.
+The backend and its Cloudflare tunnel run in k3s on an Oracle Cloud server, next
+to the PostgreSQL they use. `deploy/oci/README.md` covers the server, the secrets
+that are never committed, deploying a new image, and the way back.
 
 The container runs `alembic upgrade head` at start-up, which is safe because
-there is only ever one app container.
+there is only ever one app pod.
 
 > **One app container, ever.** A second opens a second gateway session and
 > posts every scheduled announcement twice.
@@ -243,10 +243,9 @@ npm test                 # Vitest; the Pages deploy runs it before building
 ## Operations
 
 ```bash
-gcloud compute ssh dws-manager --project=dws-manager-prod --zone=us-west1-b
-cd /opt/dws-manager
-sudo docker compose logs -f app
-sudo docker compose ps
+# on the server
+sudo k3s kubectl -n dws-manager logs deploy/app -f
+sudo k3s kubectl -n dws-manager get pods
 curl https://dws-api.xronocore.qzz.io/health
 ```
 
@@ -271,13 +270,11 @@ detect every change.
 
 ## Security notes
 
-- Secrets live only in `app.env` on the VM and your local `.env`. Neither is
+- Secrets live only in `dws-manager-secrets` on the server and your local `.env`. Neither is
   committed; `deploy/secret.example.yaml` is the template for the keys.
 - The backoffice JWT lasts 12 hours and carries no privileges beyond the admin
   role check performed at login.
 - Admin status is re-read from live guild roles on every login, so removing
   someone's admin role revokes their access at their next sign-in.
-- Postgres currently listens on `0.0.0.0:5432`. The `dws_manager` role is
-  restricted by `pg_hba.conf` to the pod and LAN ranges and rejected elsewhere,
-  but if that port is reachable from the internet through your router, consider
-  binding it to the LAN interface.
+- The server's PostgreSQL serves other sites too. `pg_hba.conf` lets the
+  `dws_manager` role in from the pods only.

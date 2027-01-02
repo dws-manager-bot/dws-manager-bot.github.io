@@ -7,10 +7,10 @@ metadata:
   labels:
     app: dws-manager
 spec:
-  # Retired 30 Sep 2026: the backend runs on the Google Cloud VM (deploy/vm/).
+  # Retired 30 Sep 2026: the backend runs on the Oracle Cloud server (deploy/oci/).
   # Kept at 0 so re-applying this file cannot start a second bot beside that
   # one. Two Discord gateway sessions post every scheduled announcement twice,
-  # so this is never above 1, and never 1 while the VM runs.
+  # so this is never above 1, and never 1 while that one runs.
   replicas: 0
   strategy:
     type: Recreate          # avoids two gateway sessions overlapping on rollout

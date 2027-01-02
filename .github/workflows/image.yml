@@ -27,7 +27,8 @@ jobs:
 
   build:
     needs: test
-    runs-on: ubuntu-latest
+    # Production is an arm64 server (deploy/oci/); this runner builds for it natively.
+    runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
 
@@ -53,6 +54,7 @@ jobs:
         with:
           context: backend
           push: true
+          platforms: linux/arm64
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha

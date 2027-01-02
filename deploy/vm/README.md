@@ -1,4 +1,8 @@
-# The backend on Google Cloud
+# The backend on Google Cloud (retired)
+
+**Retired 2 Jan 2027: the backend runs on Oracle Cloud (`deploy/oci/`).** The app and tunnel
+here are stopped and must stay so: a second bot posts every announcement twice. The rest of
+this file describes the VM as it ran.
 
 Since 30 Sep 2026 the backend runs on one Google Cloud free-tier VM, not the
 home k3s cluster. The home deployment is scaled to 0 and its database kept,
